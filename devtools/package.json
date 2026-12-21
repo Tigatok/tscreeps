@@ -1,0 +1,23 @@
+{
+  "name": "screeps-local-devtools",
+  "private": true,
+  "license": "0BSD",
+  "engines": {
+    "node": "24.x",
+    "npm": "11.x"
+  },
+  "scripts": {
+    "setup": "npm ci --ignore-scripts --no-audit --no-fund && npm rebuild @screeps/driver isolated-vm && npm rebuild screeps"
+  },
+  "dependencies": {
+    "@screeps/backend": "3.3.3",
+    "@screeps/common": "2.16.0",
+    "@screeps/driver": "5.3.0",
+    "@screeps/engine": "4.3.4",
+    "esbuild": "0.25.12",
+    "express": "4.22.3",
+    "screeps": "4.3.4",
+    "screeps-server-mockup": "1.5.1",
+    "screepers-steamless-client": "1.22.3"
+  }
+}

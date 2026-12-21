@@ -1,0 +1,5 @@
+node_modules/
+*.tgz
+*.nw
+.env
+.screeps.json

@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Screeps · Local DevTools</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #edf2f8;
+      --line: #303741;
+      --muted: #a6b4c3;
+      --green: #70ebc7;
+      --bg: #101319;
+      --code: ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #0b0e12;
+      color: var(--ink);
+      font:
+        14px/1.4 system-ui,
+        sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+    }
+    header,
+    footer,
+    .cluster,
+    .status,
+    .title,
+    button,
+    a {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    header,
+    footer {
+      flex: none;
+      justify-content: space-between;
+      background: var(--bg);
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--line);
+      flex-wrap: wrap;
+    }
+    .title {
+      font-size: 16px;
+      font-weight: 630;
+      letter-spacing: -0.4px;
+    }
+    .label,
+    code,
+    .status {
+      font: 13px/1.5 var(--code);
+      color: var(--muted);
+    }
+    .label {
+      padding-left: 8px;
+      letter-spacing: 0;
+    }
+    .title svg,
+    .status i {
+      color: var(--green);
+    }
+    .status i {
+      width: 8px;
+      height: 8px;
+      background: currentColor;
+      border-radius: 50%;
+    }
+    .status.paused i {
+      color: #ffc96d;
+    }
+    .status b {
+      color: var(--ink);
+      font-weight: 500;
+    }
+    button,
+    a {
+      font: 550 13px system-ui;
+      text-decoration: none;
+      cursor: pointer;
+      background: #1b2028;
+      color: var(--ink);
+      border: 1px solid #38414c;
+      border-radius: 6px;
+      padding: 0 12px;
+      min-height: 34px;
+      justify-content: center;
+    }
+    button:hover,
+    a:hover {
+      filter: brightness(1.23);
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: wait;
+    }
+    button svg,
+    a svg {
+      width: 15px;
+      height: 15px;
+    }
+    #toggle {
+      background: var(--green);
+      color: #09291f;
+      border-color: var(--green);
+      min-width: 91px;
+    }
+    main {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+    }
+    iframe {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: #111;
+    }
+    #loading {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+      background: var(--bg);
+    }
+    [hidden] {
+      display: none !important;
+    }
+    footer {
+      border-top: 1px solid var(--line);
+      border-bottom: 0;
+      padding: 6px 17px;
+      font: 12px var(--code);
+      color: var(--muted);
+    }
+    footer button {
+      font: 13px system-ui;
+      min-height: 29px;
+      border: none;
+      background: #242b35;
+    }
+    #brief {
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #file {
+      color: var(--green);
+    }
+    #warning {
+      background: #361e23;
+      border-bottom: 1px solid #783c49;
+      color: #ffbdba;
+      padding: 12px 20px;
+      max-height: 155px;
+      overflow: auto;
+      margin: 0;
+      white-space: pre-wrap;
+    }
+    aside {
+      position: absolute;
+      right: 12px;
+      bottom: 10px;
+      max-width: calc(100vw - 24px);
+      width: 430px;
+      max-height: 95%;
+      z-index: 1;
+      background: var(--bg);
+      border-radius: 10px;
+      border: 1px solid #424c58;
+      box-shadow: 0 16px 70px #080a0dcd;
+      padding: 14px 17px;
+      overflow: auto;
+    }
+    aside .cluster {
+      justify-content: space-between;
+    }
+    aside pre {
+      color: #c2ceda;
+      font: 13px/1.65 var(--code);
+      max-height: 33vh;
+      overflow: auto;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    #memory {
+      color: var(--green);
+      max-height: 21vh;
+    }
+    @media (max-width: 1080px) {
+      .label {
+        display: none;
+      }
+      header {
+        padding: 9px 12px;
+      }
+      .cluster {
+        gap: 5px;
+      }
+      button,
+      a {
+        padding: 0 9px;
+      }
+    }
+    @media (max-width: 870px) {
+      header .cluster {
+        order: 3;
+        flex-basis: 100%;
+        flex-wrap: wrap;
+      }
+      .title {
+        font-size: 14px;
+      }
+      #file {
+        display: none;
+      }
+    }
+  </style>
+  <header>
+    <div class="title">
+      <svg
+        width="24"
+        height="26"
+        viewBox="0 0 26 28"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.5"
+        stroke-linejoin="round"
+      >
+        <path d="M2 8 13 2l11 6-11 6zM2 14l11 6 11-6M2 20l11 6 11-6" /></svg
+      >DevTools <span class="label">Local / W0N1</span>
+    </div>
+    <div class="cluster">
+      <button id="toggle" disabled>Starting</button>
+      <button id="step" title="Pause and advance one tick" disabled>
+        <svg viewBox="0 0 16 16" fill="currentColor">
+          <path d="M2 2v12l9-6zm10 0h2v12h-2z" /></svg
+        >Step
+      </button>
+      <button id="ten" title="Advance 10 ticks then pause" disabled>+10</button>
+      <button
+        id="speed"
+        title="Switch between 700 and 250 ms per tick"
+        disabled
+      >
+        1×
+      </button>
+      <button
+        id="reset"
+        title="Discard this local run and start a fresh world"
+        disabled
+      >
+        <svg
+          viewBox="0 0 18 18"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+        >
+          <path d="M2 8a7 7 0 1 1 1 5M2 2v6h6" /></svg
+        >Reset world
+      </button>
+    </div>
+    <div class="status">
+      <i></i><span id="state">Loading</span> <b id="tick"></b>
+    </div>
+  </header>
+  <pre id="warning" hidden></pre>
+  <main>
+    <iframe
+      title="Screeps World"
+      id="game"
+      allow="fullscreen; autoplay"
+    ></iframe>
+    <div id="loading">Opening the local world…</div>
+    <aside hidden id="inspector">
+      <div class="cluster">
+        <strong>Console</strong><button id="hide">Close</button>
+      </div>
+      <pre id="logs"></pre>
+      <strong>Memory</strong>
+      <pre id="memory"></pre>
+    </aside>
+  </main>
+  <footer>
+    <span id="file"></span><span id="brief"></span
+    ><button id="inspect">Console &amp; Memory</button
+    ><button id="reconnect">Reconnect</button
+    ><a id="external" target="_blank" rel="noopener noreferrer">Game only ↗</a>
+  </footer>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let generation,
+      state = {},
+      busy = false;
+    const actions = ["toggle", "step", "ten", "speed", "reset"];
+    function loadRoom() {
+      $("external").href = state.playURL;
+      $("game").src = state.playURL;
+    }
+    $("reconnect").onclick = loadRoom;
+    $("inspect").onclick = () => {
+      $("inspector").hidden = !$("inspector").hidden;
+      renderLogs();
+    };
+    $("hide").onclick = () => ($("inspector").hidden = true);
+    function renderLogs() {
+      if ($("inspector").hidden) return;
+      const logs = $("logs");
+      const follow =
+        logs.scrollTop + logs.clientHeight >= logs.scrollHeight - 10;
+      logs.textContent = state.logs
+        .map(([t, msg]) => "[" + t + "] " + msg)
+        .join("\n");
+      if (follow) logs.scrollTop = logs.scrollHeight;
+      try {
+        $("memory").textContent = JSON.stringify(
+          JSON.parse(state.memory),
+          null,
+          2,
+        );
+      } catch {
+        $("memory").textContent = state.memory || "{}";
+      }
+    }
+    function render(data) {
+      state = data;
+      const ready = data.ready && data.webReady;
+      if (ready && generation !== data.generation) {
+        generation = data.generation;
+        loadRoom();
+      }
+      $("loading").hidden = ready;
+      $("loading").textContent = data.ready
+        ? "Opening the installed Screeps client…"
+        : "Starting a fresh world…";
+      $("state").textContent = !data.ready
+        ? "Starting"
+        : data.running
+          ? "Live"
+          : data.pending
+            ? "Stepping"
+            : "Paused";
+      $("state").parentElement.classList.toggle("paused", !data.running);
+      $("tick").textContent = "Tick " + (data.last ?? "—");
+      $("file").textContent = data.file + " · build " + (data.revision || "—");
+      $("brief").textContent = data.logs.at(-1)?.[1] ?? "Watching for changes";
+      $("warning").hidden = !data.error;
+      $("warning").textContent = data.error || "";
+      $("toggle").textContent = data.running ? "Ⅱ  Pause" : "▶  Run";
+      $("speed").textContent = data.delay === 250 ? "2.8×" : "1×";
+      for (const name of actions)
+        $(name).disabled = busy || (!data.ready && name !== "reset");
+      renderLogs();
+    }
+    async function poll() {
+      try {
+        render(await (await fetch("/state")).json());
+      } catch {
+        $("state").textContent = "Disconnected";
+        generation = null;
+      }
+      setTimeout(poll, 250);
+    }
+    for (const name of actions)
+      $(name).onclick = async () => {
+        if (busy) return;
+        busy = true;
+        const action =
+          name === "toggle"
+            ? state.running
+              ? "pause"
+              : "play"
+            : name === "speed"
+              ? state.delay === 250
+                ? "slower"
+                : "faster"
+              : name;
+        try {
+          await fetch("/" + action, {
+            method: "POST",
+            headers: { "X-Local-Run": "1" },
+          });
+        } finally {
+          busy = false;
+        }
+      };
+    poll();
+  </script>
+</html>

@@ -6,7 +6,32 @@
   "bin": {
     "create-screeps-typescript-starter": "./index.js"
   },
-  "files": ["index.js", "template/"],
+  "files": [
+    "index.js",
+    "template/.env.example",
+    "template/.gitignore.template",
+    "template/.screeps.json.example",
+    "template/builder.ts",
+    "template/config.ts",
+    "template/package.json.template",
+    "template/server/.env.example",
+    "template/server/.gitignore.template",
+    "template/server/config.yml",
+    "template/server/docker-compose.yml",
+    "template/src/main.ts",
+    "template/tsconfig.json",
+    "template/upload.ts",
+    "template/uploader.ts",
+    "devtools/cli.cjs",
+    "devtools/engine.cjs",
+    "devtools/backend.cjs",
+    "devtools/server.cjs",
+    "devtools/index.html",
+    "devtools/example.ts",
+    "devtools/package.json",
+    "devtools/npm-shrinkwrap.json",
+    "devtools/README.md"
+  ],
   "keywords": ["screeps", "typescript", "template", "starter"],
   "repository": {
     "type": "git",
@@ -17,5 +42,9 @@
   "packageManager": "pnpm@10.17.0",
   "publishConfig": {
     "access": "public"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "test:engine": "node --test test/engine.js"
   }
 }

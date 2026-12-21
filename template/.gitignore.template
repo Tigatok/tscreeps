@@ -3,3 +3,6 @@ dist/
 .env
 .DS_Store
 .screeps.json
+
+# Local Steam client files
+*.nw
