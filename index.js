@@ -1,69 +1,106 @@
 #!/usr/bin/env node
-import { promises as fs } from "fs";
-import path from "path";
-import { fileURLToPath } from "url";
+import { parseArgs } from 'node:util'
+import path from 'node:path'
+import { existsSync } from 'node:fs'
+import { engineNode, isReady, pkg, version } from './cli/setup.js'
+import { create } from './cli/create.js'
+import { build, entryFile } from './cli/build.js'
+import { testBot } from './cli/test.js'
+import { serve } from './cli/server.js'
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const help = `TScreeps · local TypeScript tools for Screeps World
 
-async function createProject(projectName) {
-  const templateDir = path.join(__dirname, "template");
-  const targetDir = path.join(process.cwd(), projectName);
+  tscreeps create <directory> [--pm npm|pnpm] [--no-install] [--agents]
+  tscreeps dev [--entry src/main.ts] [--port 43140] [--game-port 43141] [--no-open]
+  tscreeps test [--entry src/main.ts] [--ticks 100] [--json]
+  tscreeps build [--entry src/main.ts]
+  tscreeps doctor [--json]
 
-  // Create project directory
-  await fs.mkdir(targetDir, { recursive: true });
-
-  // Copy template files
-  await copyTemplate(templateDir, targetDir, projectName);
-  await copyReadme(targetDir, projectName);
-
-  console.log(`✅ Created ${projectName}`);
-  console.log(`\nNext steps:`);
-  console.log(`  cd ${projectName}`);
-  console.log(`  pnpm install`);
-  console.log(`  cp .env.example .env`);
-  console.log(`  cp .screeps.json.example .screeps.json`);
-  console.log(
-    `  # Edit .env with your Screeps token or username and password for private servers`
-  );
-  console.log(`  # Edit .screeps.json if needed`);
-  console.log(`  pnpm watch - to compile and upload your code to Screeps.com`);
-  console.log(
-    `  pnpm watch:ptr - to compile and upload your to the PTR server`
-  );
-  console.log(
-    `  pnpm watch:local - to compile and upload your to your local server`
-  );
+A directory name alone also creates a bot. Dev and test use isolated local worlds.
+The first run prepares XXScreeps with Node 24 and npm. No Steam account required.`
+const args = process.argv.slice(2).filter((a) => a !== '--')
+const flag = { type: 'boolean' },
+  value = { type: 'string' }
+function port(raw, fallback) {
+  const n = Number(raw ?? fallback)
+  if (!Number.isInteger(n) || n < 1024 || n > 65535)
+    throw Error('Choose a port from 1024 to 65535.')
+  return n
 }
-
-async function copyTemplate(src, dest, projectName) {
-  const entries = await fs.readdir(src, { withFileTypes: true });
-
-  for (const entry of entries) {
-    const srcPath = path.join(src, entry.name);
-    const destPath = path.join(dest, entry.name.replace(".template", ""));
-
-    if (entry.isDirectory()) {
-      await fs.mkdir(destPath, { recursive: true });
-      await copyTemplate(srcPath, destPath, projectName);
-    } else {
-      let content = await fs.readFile(srcPath, "utf8");
-
-      // Replace template variables
-      content = content.replace(/\{\{PROJECT_NAME\}\}/g, projectName);
-
-      await fs.writeFile(destPath, content);
-    }
+async function main() {
+  const { values: v, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: {
+      help: { ...flag, short: 'h' },
+      version: { ...flag, short: 'v' },
+      agents: flag,
+      'no-install': flag,
+      'no-open': flag,
+      json: flag,
+      pm: value,
+      entry: value,
+      port: value,
+      'game-port': value,
+      ticks: value,
+    },
+  })
+  const [cmd, dir] = positionals
+  if (v.version) return console.log(pkg.version)
+  if (v.help || cmd === 'help' || !cmd) return console.log(help)
+  if (
+    cmd === 'create' ||
+    cmd === 'init' ||
+    !['test', 'build', 'dev', 'doctor'].includes(cmd)
+  ) {
+    const explicit = cmd === 'create' || cmd === 'init'
+    const target = explicit ? dir : cmd
+    if (!target || positionals.length !== (explicit ? 2 : 1)) throw Error(help)
+    const pm =
+      v.pm ||
+      (process.env.npm_config_user_agent?.startsWith('pnpm/') ? 'pnpm' : 'npm')
+    return create(target, { pm, install: !v['no-install'], agents: v.agents })
   }
+  if (dir) throw Error('Use --entry to choose a bot file.')
+  if (cmd === 'doctor') {
+    const entry = v.entry || 'src/main.ts'
+    const info = {
+      cli: pkg.version,
+      node: process.version,
+      engineNode: engineNode(),
+      engine: 'xxscreeps@' + version,
+      installed: isReady(),
+      entry,
+      found: existsSync(entry),
+    }
+    if (!info.found) process.exitCode = 1
+    return console.log(
+      v.json
+        ? JSON.stringify(info)
+        : Object.entries(info)
+            .map(([k, v]) => k.padEnd(14) + v)
+            .join('\n'),
+    )
+  }
+  const entry = entryFile(v.entry)
+  if (cmd === 'build') {
+    await build(entry, true)
+    return console.log('Built dist/main.js')
+  }
+  if (cmd === 'test') return testBot(entry, Number(v.ticks ?? 100), v.json)
+  const dashboard = port(v.port, 43140)
+  const game = port(v['game-port'], dashboard + 1)
+  return serve({
+    entry,
+    port: dashboard,
+    gamePort: game,
+    project: path.basename(process.cwd()),
+    autoOpen: !v['no-open'] && !process.env.CI,
+  })
 }
-
-async function copyReadme(dest, projectName) {
-  const readmePath = path.join(__dirname, "README.md");
-  let content = await fs.readFile(readmePath, "utf8");
-  content = content.replace(/\{\{PROJECT_NAME\}\}/g, projectName);
-  await fs.writeFile(path.join(dest, "README.md"), content);
-}
-
-// Get project name from args
-const projectName = process.argv[2] || "my-screeps-bot";
-createProject(projectName).catch(console.error);
+main().catch((err) => {
+  if (args.includes('--json'))
+    console.log(JSON.stringify({ ok: false, error: err.message }))
+  else console.error(err.message)
+  process.exitCode = 1
+})

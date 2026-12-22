@@ -1,21 +1,49 @@
 {
-  "name": "@tigatok/create-screeps-ts-starter",
-  "version": "0.2.6",
+  "name": "@tigatok/create-tscreeps",
+  "version": "0.1.0",
+  "description": "A TypeScript bot starter and local dashboard for Screeps World",
   "type": "module",
-  "description": "A modern TypeScript starter template for Screeps",
-  "bin": {
-    "create-screeps-typescript-starter": "./index.js"
-  },
-  "files": ["index.js", "template/"],
-  "keywords": ["screeps", "typescript", "template", "starter"],
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/Tigatok/create-screeps-ts-starter.git"
-  },
-  "author": "@tigatok",
   "license": "ISC",
-  "packageManager": "pnpm@10.17.0",
+  "author": "Tigatok",
+  "repository": "github:Tigatok/create-screeps-ts-starter",
+  "bin": {
+    "tscreeps": "./index.js"
+  },
+  "files": [
+    "index.js",
+    "cli/*.js",
+    "dashboard/*",
+    "runtime/bridge.mjs",
+    "runtime/visuals/*.js",
+    "runtime/package.json",
+    "runtime/npm-shrinkwrap.json",
+    "src/main.ts",
+    "src/globals.d.ts",
+    "bot/*.md",
+    "tsconfig.json",
+    ".nvmrc"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
   "publishConfig": {
     "access": "public"
-  }
+  },
+  "scripts": {
+    "dev": "node index.js dev",
+    "doctor": "node index.js doctor",
+    "build": "node index.js build",
+    "check": "tsc --noEmit && node index.js build",
+    "test:game": "node index.js test",
+    "test": "node --test test/*.test.js",
+    "test:live": "node --test test/live.js"
+  },
+  "dependencies": {
+    "esbuild": "0.28.2"
+  },
+  "devDependencies": {
+    "@types/screeps": "3.4.0",
+    "typescript": "5.9.3"
+  },
+  "packageManager": "pnpm@10.17.0"
 }

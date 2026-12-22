@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.tscreeps/
+*.tgz
+*.nw
+.env
+.screeps.json
+.screepsrc.yaml
+.DS_Store
