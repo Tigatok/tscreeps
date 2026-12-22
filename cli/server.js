@@ -34,7 +34,7 @@ export async function serve({ entry, port, gamePort, project, autoOpen }) {
     ['/style.css', ['style.css', 'text/css']],
     ['/app.js', ['app.js', 'text/javascript']],
   ])
-  let session, origin
+  let session
   const server = http.createServer((req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     res.setHeader('X-Frame-Options', 'DENY')
@@ -50,7 +50,12 @@ export async function serve({ entry, port, gamePort, project, autoOpen }) {
       res
         .writeHead(status, { 'Content-Type': type + '; charset=utf-8' })
         .end(data)
-    if (!session || 'http://' + req.headers.host !== origin) return end(403)
+    const authority = req.headers.host?.toLowerCase()
+    if (
+      !session ||
+      (authority !== host + ':' + port && authority !== 'localhost:' + port)
+    )
+      return end(403)
     if (req.method === 'GET') {
       if (req.url === '/state')
         return end(200, JSON.stringify(session.state), 'application/json')
@@ -68,7 +73,11 @@ export async function serve({ entry, port, gamePort, project, autoOpen }) {
       }
     }
     if (req.method === 'POST' && req.url.startsWith('/control/')) {
-      if (req.headers.origin !== origin || req.headers['x-tscreeps'] !== '1')
+      // Each dashboard alias can only control its own origin.
+      if (
+        req.headers.origin !== 'http://' + authority ||
+        req.headers['x-tscreeps'] !== '1'
+      )
         return end(403)
       return end(session.action(req.url.slice('/control/'.length)) ? 204 : 409)
     }
@@ -92,7 +101,7 @@ export async function serve({ entry, port, gamePort, project, autoOpen }) {
     probe.close()
   }
 
-  origin = 'http://' + host + ':' + port
+  const origin = 'http://' + host + ':' + port
   session = new Session(entry, port, gamePort, project)
   let stopping = false
   const stop = async () => {

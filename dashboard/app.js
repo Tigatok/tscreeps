@@ -170,7 +170,7 @@ function render() {
   const s = state
   if (!s) return
   put('project', s.project)
-  put('host', '127.0.0.1:' + s.port)
+  put('host', location.host)
   put('entry', s.entry)
   put(
     'bundleInfo',

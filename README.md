@@ -2,6 +2,8 @@
 
 Write a TypeScript bot for [Screeps World](https://screeps.com/), run it on your own machine and see each tick in a browser. One command starts the code watcher, a local XXScreeps game server and a dashboard. No Docker, Steam account or game credentials required.
 
+![The TScreeps dashboard shows how the TypeScript bot, esbuild, XXScreeps, room client and world storage connect.](docs/screenshots/dashboard.jpg)
+
 > [!IMPORTANT]
 > **This project has evolved into TScreeps.**
 >
@@ -31,12 +33,23 @@ Choose an empty directory. The generator installs dependencies and saves the CLI
 
 Add `--agents` to the first command for a short [AGENTS.md](bot/AGENTS.md) with local test commands, or `--no-install` to skip installation. If pnpm warns that it skipped esbuild's build script, try `pnpm check`. Platforms with the matching prebuilt binary can build without enabling scripts.
 
-The [dashboard](http://127.0.0.1:43140/) opens while the game starts. The first run downloads the engine and browser client, then prepares the native sandbox. Python 3 and a C++ toolchain may be needed if a prebuilt binary is unavailable. Subsequent runs reuse the runtime in `.tscreeps/`.
+The dashboard opens while the game starts. You can also visit [localhost:43140](http://localhost:43140/) or [127.0.0.1:43140](http://127.0.0.1:43140/). The first run downloads the engine and browser client, then prepares the native sandbox. Python 3 and a C++ toolchain may be needed if a prebuilt binary is unavailable. Subsequent runs reuse the runtime in `.tscreeps/`.
 
-1. Open **Room**. The local player already has a spawn in W1N1. Look for the ring and tick label.
-2. Change the color in [src/main.ts](src/main.ts) and save. The next tick after a rebuild refreshes the sandbox. The following tick runs your change. The world and Memory survive the edit.
-3. **Pause**, then **Step** or advance **+10**. The **Console** tab shows bot output. **Memory** shows the bot's saved data. A build failure or bot error pauses the world. Fix the code, save and press **Run**.
-4. **Reset world** starts over with your latest code. Ctrl+C stops the session. Both discard the world and Memory. Your source files stay in place.
+## See your first edit in the room
+
+Open **Room** and click the ring in the middle of W1N1 to inspect **Spawn1**. The starter bot draws the ring and tick label. Change `color` in [src/main.ts](src/main.ts) and save. The next tick refreshes the sandbox and the following tick runs your edit. The world and Memory survive the rebuild.
+
+![Room W1N1 paused at bot tick 64 with Spawn1 selected, its properties on the right and the bot's ring and tick label visible.](docs/screenshots/room.jpg)
+
+### Debug one tick at a time
+
+Press **Pause**, then **Step** to advance one tick. The starter bot logs a message every ten ticks, so press **+10** and look for a new line in **Console**. Open **Memory** to see the updated `runs` counter.
+
+![The bot console shows a message every ten ticks alongside a chart of the last 60 tick durations.](docs/screenshots/console.jpg)
+
+A build failure or bot error pauses the world. Fix the code, save and press **Run**.
+
+**Reset world** starts over with your latest code. To stop both servers, press **Ctrl+C** in the terminal running `pnpm dev`. Closing the browser leaves them running. Resetting or stopping discards the world and Memory. Your source files stay in place.
 
 ## Try the demo or work on the CLI
 

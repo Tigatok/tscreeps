@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { mkdtemp, writeFile, rm } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
+import { get } from 'node:http'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -55,6 +56,7 @@ test('a real dashboard can pause, step, reload, recover and reset an isolated wo
   })
   t.after(stop)
   const origin = 'http://127.0.0.1:' + session.state.port
+  const localhost = 'http://localhost:' + session.state.port
   const state = async () => (await fetch(origin + '/state')).json()
   const until = async (predicate) => {
     const end = Date.now() + 45000
@@ -69,14 +71,30 @@ test('a real dashboard can pause, step, reload, recover and reset an isolated wo
         JSON.stringify(await state()).slice(0, 650),
     )
   }
-  const send = (command, from = origin) =>
-    fetch(origin + '/control/' + command, {
+  const send = (command, target = origin, from = target) =>
+    fetch(target + '/control/' + command, {
       method: 'POST',
       headers: { origin: from, 'X-TScreeps': '1' },
     })
   const control = async (cmd) =>
     assert.equal((await send(cmd)).status, 204, cmd)
-  assert.equal((await send('reset', 'https://example.com')).status, 403)
+  for (const base of [origin, localhost]) {
+    assert.equal((await fetch(base + '/')).status, 200)
+    assert.equal((await (await fetch(base + '/state')).json()).pid, process.pid)
+  }
+  // Connect to our own socket with a different Host header.
+  for (const host of ['example.com:' + session.state.port, 'localhost:1']) {
+    const status = await new Promise((resolve, reject) => {
+      get(origin + '/state', { headers: { host } }, (res) => {
+        res.resume()
+        resolve(res.statusCode)
+      }).on('error', reject)
+    })
+    assert.equal(status, 403)
+  }
+  assert.equal((await send('pause', origin, 'https://example.com')).status, 403)
+  assert.equal((await send('pause', origin, localhost)).status, 403)
+  assert.equal((await send('pause', localhost, origin)).status, 403)
   assert.equal((await fetch(origin + '/.screepsrc.yaml')).status, 404)
   const initial = await until((s) => s.api && s.ready && s.tick >= 1)
   assert.equal(
@@ -87,7 +105,7 @@ test('a real dashboard can pause, step, reload, recover and reset an isolated wo
     ).status,
     200,
   )
-  await control('pause')
+  assert.equal((await send('pause', localhost)).status, 204)
   await wait(120)
   const paused = await state()
   assert.ok(!paused.running)
