@@ -1,6 +1,6 @@
 {
   "name": "@tigatok/create-tscreeps",
-  "version": "1.0.0-alpha.2",
+  "version": "1.0.0-alpha.3",
   "description": "A TypeScript bot starter and local dashboard for Screeps World",
   "type": "module",
   "license": "ISC",

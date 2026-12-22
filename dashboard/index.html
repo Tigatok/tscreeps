@@ -5,8 +5,10 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>TScreeps · Local world</title>
     <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/experiments.css" />
     <link rel="icon" href="data:," />
     <script src="/app.js" defer></script>
+    <script src="/experiments.js" defer></script>
   </head>
   <body>
     <header>
@@ -48,256 +50,416 @@
         </div>
       </div>
     </header>
-    <main>
-      <div class="heading">
-        <div class="row">
-          <h1 id="title">Local world</h1>
-          <span id="status" class="badge" role="status">Connecting</span>
-        </div>
-        <div class="controls">
-          <button id="play" class="primary" disabled>
-            <i data-icon="pause"></i>Pause
+    <div class="workspace">
+      <aside aria-label="Experiments">
+        <section>
+          <div class="railHead">
+            <h2>Worlds</h2>
+            <button
+              id="newWorld"
+              aria-label="New world"
+              title="New world"
+              disabled
+            >
+              +
+            </button>
+          </div>
+          <div id="worldList"></div>
+        </section>
+        <section>
+          <div class="railHead"><h2>Baselines</h2></div>
+          <div id="versionList"></div>
+          <button id="saveVersion" disabled>
+            <i data-icon="bookmark"></i>Save as baseline
           </button>
-          <button data-command="step" disabled title="Advance one tick">
-            <i data-icon="step"></i>Step
-          </button>
-          <button data-command="ten" disabled title="Advance ten ticks">
-            +10
-          </button>
-          <label class="speed"
-            ><select id="speed" disabled aria-label="Simulation speed">
-              <option value="1x">1×</option>
-              <option value="2x">2×</option>
-              <option value="4x">4×</option></select
-            ><i data-icon="down"></i
-          ></label>
-          <button id="reset" disabled>
-            <i data-icon="reset"></i>Reset world
-          </button>
-        </div>
-      </div>
-      <pre id="warning" role="alert" hidden></pre>
-      <section id="diagnostics" aria-live="polite" hidden>
-        <strong id="diagnosticTitle"></strong>
-        <pre id="diagnosticText"></pre>
-      </section>
-      <section class="system panel" id="overview">
-        <div class="panelTop">
-          <h2><i data-icon="topology"></i>System map</h2>
-          <span class="hint"
-            ><i data-icon="cursor"></i> Select a component to inspect</span
-          >
-        </div>
-        <div id="network">
-          <svg
-            class="wires"
-            viewBox="0 0 1000 320"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            <defs>
-              <marker
-                id="arrow"
-                markerWidth="7"
-                markerHeight="7"
-                refX="5"
-                refY="3"
-                orient="auto"
+        </section>
+        <button id="settings" disabled>
+          <i data-icon="settings"></i>Settings
+        </button>
+      </aside>
+      <main>
+        <section class="panel" id="empty" hidden>
+          <h1 id="emptyTitle">Preparing local runtime</h1>
+          <p id="emptyHint" role="status"></p>
+          <button class="primary" id="emptyStart" hidden>New world</button>
+        </section>
+        <div id="workbench">
+          <div class="heading">
+            <div class="row">
+              <h1 id="title">Local world</h1>
+              <span id="status" class="badge" role="status">Connecting</span>
+            </div>
+            <div class="controls">
+              <button id="play" class="primary" disabled>
+                <i data-icon="pause"></i>Pause
+              </button>
+              <button data-command="step" disabled title="Advance one tick">
+                <i data-icon="step"></i>Step
+              </button>
+              <button data-command="ten" disabled title="Advance ten ticks">
+                +10
+              </button>
+              <button
+                id="until"
+                disabled
+                title="Advance to a specific bot tick"
               >
-                <path d="M0 0 6 3 0 6Z" fill="currentColor" />
-              </marker>
-            </defs>
-            <path id="sourceWire" d="M192 160H261" />
-            <path id="engineWire" d="M427 160H501" />
-            <path
-              id="apiWire"
-              d="M697 160H730Q746 160 746 144V100Q746 84 762 84H796"
-            />
-            <path
-              id="storeWire"
-              d="M697 160H730Q746 160 746 176V220Q746 236 762 236H796"
-            />
-          </svg>
-          <button class="node blue" id="source" data-node="source">
-            <span class="nodeTop"
-              ><b class="ts">TS</b><span class="light"></span
-            ></span>
-            <strong>Bot source</strong><small id="entry">src/main.ts</small>
-          </button>
-          <button class="node gold" id="bundle" data-node="bundle">
-            <span class="nodeTop"
-              ><i data-icon="bolt"></i><span class="light"></span
-            ></span>
-            <strong>esbuild</strong><small id="bundleInfo">Waiting</small>
-          </button>
-          <button class="node green" id="world" data-node="world">
-            <span class="light"></span>
-            <svg id="island" viewBox="0 0 188 110" aria-hidden="true">
-              <defs>
-                <linearGradient id="land" x2=".3" y2="1">
-                  <stop stop-color="#396454" />
-                  <stop offset="1" stop-color="#164338" />
-                </linearGradient>
-                <linearGradient id="tower" x2="1" y2="0">
-                  <stop stop-color="#94f7cc" />
-                  <stop offset="1" stop-color="#42d5ae" />
-                </linearGradient>
-                <g id="rock">
-                  <path fill="#306f5d" d="M-8 0v-6l8 4v6z" />
-                  <path fill="#225246" d="M0 4V-2l8-4v6z" />
-                  <path fill="#61ae88" d="M0-10l8 4-8 4-8-4z" />
-                </g>
-                <g id="beacon">
-                  <path fill="#cd7c30" d="M-4-2v-5l4 2v5z" />
-                  <path fill="#a95733" d="M0 0v-5l4-2v5z" />
-                  <path fill="#ffe094" d="M-4-7l4-2 4 2-4 2z" />
-                </g>
-              </defs>
-              <path
-                fill="#112d29"
-                stroke="#347962"
-                d="m14 55 80-40 80 40v10l-80 40-80-40z"
-              />
-              <path fill="#1a5041" d="m14 55 80 40v10l-80-40z" />
-              <path
-                fill="url(#land)"
-                stroke="#73daad"
-                d="m14 55 80-40 80 40-80 40z"
-              />
-              <g id="grid" stroke="#97dfba" stroke-width=".6" opacity=".4"></g>
-              <g>
-                <use href="#rock" x="70" y="35" />
-                <use href="#rock" x="62" y="39" />
-                <use href="#rock" x="54" y="43" />
-                <use href="#rock" x="70" y="29" />
-                <use href="#rock" x="62" y="33" />
-                <use href="#rock" x="126" y="39" />
-                <use href="#rock" x="134" y="43" />
-                <use href="#rock" x="142" y="47" />
-                <use href="#rock" x="134" y="37" />
-                <use href="#rock" x="54" y="67" />
-                <use href="#rock" x="62" y="71" />
-                <use href="#rock" x="54" y="61" />
-                <use href="#rock" x="126" y="71" />
-                <use href="#rock" x="134" y="67" />
-              </g>
-              <path
-                stroke="#9cfdd4"
-                fill="none"
-                stroke-width="1.5"
-                stroke-dasharray="2 2"
-                d="m55 53 16 8 24-12 22 11 22-11M94 50l14 7-22 11 14 7"
-              />
-              <use href="#beacon" x="100" y="76" />
-              <use href="#beacon" x="46" y="53" />
-              <use href="#beacon" x="146" y="55" />
-              <path
-                fill="#0d5343"
-                stroke="#7af4be"
-                d="m74 51 20-10 20 10v4L94 65 74 55z"
-              />
-              <path fill="#9afad1" d="m74 51 20-10 20 10-20 10z" />
-              <path fill="#208a68" d="m79 51 15-8 15 8-15 7z" />
-              <path fill="#46b790" d="M85 51V30l9 5v21z" />
-              <path fill="#278266" d="M94 56V35l9-5v21z" />
-              <path fill="url(#tower)" d="m85 30 9-5 9 5-9 5z" />
-              <path
-                stroke="#c6ffe2"
-                stroke-width="1.8"
-                fill="none"
-                d="m85 35 9 5 9-5M85 41l9 5 9-5"
-              />
-              <path stroke="#a4ffdf" stroke-dasharray="2 3" d="M94 29V9" />
-              <path fill="#aeffdd" d="m94 4 5 5-5 5-5-5z" />
-            </svg>
-            <strong>XXScreeps</strong
-            ><small id="engineInfo">Starting engine</small>
-          </button>
-          <button class="node lilac" id="client" data-node="client">
-            <span class="nodeTop"
-              ><i data-icon="room"></i><span class="light"></span
-            ></span>
-            <strong>Room client</strong><small id="roomInfo">Waiting</small>
-          </button>
-          <button class="node coral" id="store" data-node="store">
-            <span class="nodeTop"
-              ><i data-icon="db"></i><span class="light"></span
-            ></span>
-            <strong>World storage</strong
-            ><small id="storageInfo">Local files</small>
-          </button>
+                Run to tick
+              </button>
+              <label class="speed"
+                ><select id="speed" disabled aria-label="Simulation speed">
+                  <option value="1x">1×</option>
+                  <option value="2x">2×</option>
+                  <option value="4x">4×</option></select
+                ><i data-icon="down"></i
+              ></label>
+              <button id="reset" disabled>
+                <i data-icon="reset"></i>Reset world
+              </button>
+              <button
+                id="closeWorld"
+                disabled
+                aria-label="Stop world"
+                title="Stop this world"
+              >
+                <i data-icon="square"></i>
+              </button>
+            </div>
+          </div>
+          <div id="context"></div>
+          <pre id="warning" role="alert" hidden></pre>
+          <section id="diagnostics" aria-live="polite" hidden>
+            <strong id="diagnosticTitle"></strong>
+            <pre id="diagnosticText"></pre>
+          </section>
+          <section class="system panel" id="overview">
+            <div class="panelTop">
+              <h2><i data-icon="topology"></i>System map</h2>
+              <span class="hint"
+                ><i data-icon="cursor"></i> Select a component to inspect</span
+              >
+            </div>
+            <div id="network">
+              <svg
+                class="wires"
+                viewBox="0 0 1000 320"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <defs>
+                  <marker
+                    id="arrow"
+                    markerWidth="7"
+                    markerHeight="7"
+                    refX="5"
+                    refY="3"
+                    orient="auto"
+                  >
+                    <path d="M0 0 6 3 0 6Z" fill="currentColor" />
+                  </marker>
+                </defs>
+                <path id="sourceWire" d="M192 160H261" />
+                <path id="engineWire" d="M427 160H501" />
+                <path
+                  id="apiWire"
+                  d="M697 160H730Q746 160 746 144V100Q746 84 762 84H796"
+                />
+                <path
+                  id="storeWire"
+                  d="M697 160H730Q746 160 746 176V220Q746 236 762 236H796"
+                />
+              </svg>
+              <button class="node blue" id="source" data-node="source">
+                <span class="nodeTop"
+                  ><b class="ts">TS</b><span class="light"></span
+                ></span>
+                <strong>Bot source</strong><small id="entry">src/main.ts</small>
+              </button>
+              <button class="node gold" id="bundle" data-node="bundle">
+                <span class="nodeTop"
+                  ><i data-icon="bolt"></i><span class="light"></span
+                ></span>
+                <strong>esbuild</strong><small id="bundleInfo">Waiting</small>
+              </button>
+              <button class="node green" id="world" data-node="world">
+                <span class="light"></span>
+                <svg id="island" viewBox="0 0 188 110" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="land" x2=".3" y2="1">
+                      <stop stop-color="#396454" />
+                      <stop offset="1" stop-color="#164338" />
+                    </linearGradient>
+                    <linearGradient id="tower" x2="1" y2="0">
+                      <stop stop-color="#94f7cc" />
+                      <stop offset="1" stop-color="#42d5ae" />
+                    </linearGradient>
+                    <g id="rock">
+                      <path fill="#306f5d" d="M-8 0v-6l8 4v6z" />
+                      <path fill="#225246" d="M0 4V-2l8-4v6z" />
+                      <path fill="#61ae88" d="M0-10l8 4-8 4-8-4z" />
+                    </g>
+                    <g id="beacon">
+                      <path fill="#cd7c30" d="M-4-2v-5l4 2v5z" />
+                      <path fill="#a95733" d="M0 0v-5l4-2v5z" />
+                      <path fill="#ffe094" d="M-4-7l4-2 4 2-4 2z" />
+                    </g>
+                  </defs>
+                  <path
+                    fill="#112d29"
+                    stroke="#347962"
+                    d="m14 55 80-40 80 40v10l-80 40-80-40z"
+                  />
+                  <path fill="#1a5041" d="m14 55 80 40v10l-80-40z" />
+                  <path
+                    fill="url(#land)"
+                    stroke="#73daad"
+                    d="m14 55 80-40 80 40-80 40z"
+                  />
+                  <g
+                    id="grid"
+                    stroke="#97dfba"
+                    stroke-width=".6"
+                    opacity=".4"
+                  ></g>
+                  <g>
+                    <use href="#rock" x="70" y="35" />
+                    <use href="#rock" x="62" y="39" />
+                    <use href="#rock" x="54" y="43" />
+                    <use href="#rock" x="70" y="29" />
+                    <use href="#rock" x="62" y="33" />
+                    <use href="#rock" x="126" y="39" />
+                    <use href="#rock" x="134" y="43" />
+                    <use href="#rock" x="142" y="47" />
+                    <use href="#rock" x="134" y="37" />
+                    <use href="#rock" x="54" y="67" />
+                    <use href="#rock" x="62" y="71" />
+                    <use href="#rock" x="54" y="61" />
+                    <use href="#rock" x="126" y="71" />
+                    <use href="#rock" x="134" y="67" />
+                  </g>
+                  <path
+                    stroke="#9cfdd4"
+                    fill="none"
+                    stroke-width="1.5"
+                    stroke-dasharray="2 2"
+                    d="m55 53 16 8 24-12 22 11 22-11M94 50l14 7-22 11 14 7"
+                  />
+                  <use href="#beacon" x="100" y="76" />
+                  <use href="#beacon" x="46" y="53" />
+                  <use href="#beacon" x="146" y="55" />
+                  <path
+                    fill="#0d5343"
+                    stroke="#7af4be"
+                    d="m74 51 20-10 20 10v4L94 65 74 55z"
+                  />
+                  <path fill="#9afad1" d="m74 51 20-10 20 10-20 10z" />
+                  <path fill="#208a68" d="m79 51 15-8 15 8-15 7z" />
+                  <path fill="#46b790" d="M85 51V30l9 5v21z" />
+                  <path fill="#278266" d="M94 56V35l9-5v21z" />
+                  <path fill="url(#tower)" d="m85 30 9-5 9 5-9 5z" />
+                  <path
+                    stroke="#c6ffe2"
+                    stroke-width="1.8"
+                    fill="none"
+                    d="m85 35 9 5 9-5M85 41l9 5 9-5"
+                  />
+                  <path stroke="#a4ffdf" stroke-dasharray="2 3" d="M94 29V9" />
+                  <path fill="#aeffdd" d="m94 4 5 5-5 5-5-5z" />
+                </svg>
+                <strong>XXScreeps</strong
+                ><small id="engineInfo">Starting engine</small>
+              </button>
+              <button class="node lilac" id="client" data-node="client">
+                <span class="nodeTop"
+                  ><i data-icon="room"></i><span class="light"></span
+                ></span>
+                <strong>Room client</strong><small id="roomInfo">Waiting</small>
+              </button>
+              <button class="node coral" id="store" data-node="store">
+                <span class="nodeTop"
+                  ><i data-icon="db"></i><span class="light"></span
+                ></span>
+                <strong>World storage</strong
+                ><small id="storageInfo">Local files</small>
+              </button>
+            </div>
+            <div class="summary">
+              <span
+                ><i data-icon="server"></i
+                ><span id="session">Preparing runtime</span></span
+              >
+              <span
+                ><i data-icon="clock"></i
+                ><span id="uptime">00:00:00</span></span
+              >
+            </div>
+          </section>
+          <section id="game" class="panel" hidden>
+            <div class="panelTop">
+              <h2>
+                <i data-icon="room"></i>Live room <span id="roomTick"></span>
+              </h2>
+              <a id="external" target="_blank" rel="noreferrer"
+                >Open separately <i data-icon="external"></i
+              ></a>
+            </div>
+            <div id="gameSlot">
+              <span id="gameLoading">Waiting for XXScreeps…</span>
+            </div>
+          </section>
+          <div class="bottom">
+            <section class="panel feed">
+              <div id="tabs">
+                <button data-tab="events" aria-pressed="true">
+                  <i data-icon="activity"></i>Activity</button
+                ><button data-tab="console">
+                  <i data-icon="terminal"></i>Console</button
+                ><button data-tab="memory"><i data-icon="db"></i>Memory</button>
+              </div>
+              <div id="lines"></div>
+            </section>
+            <section class="panel stats">
+              <div class="panelTop">
+                <h2><i data-icon="pulse"></i>Tick performance</h2>
+                <small id="sampleCount"></small>
+              </div>
+              <div class="metrics">
+                <div><small>Bot tick</small><strong id="tick">—</strong></div>
+                <div>
+                  <small>Last tick</small><strong id="duration">—</strong>
+                </div>
+                <div><small>Average</small><strong id="average">—</strong></div>
+              </div>
+              <svg
+                viewBox="0 0 360 82"
+                id="chart"
+                preserveAspectRatio="none"
+                aria-label="Recent tick durations"
+              >
+                <defs>
+                  <linearGradient id="fade" x2="0" y2="1">
+                    <stop stop-color="#5ee5bb" stop-opacity=".31" />
+                    <stop offset="1" stop-color="#5ee5bb" stop-opacity="0" />
+                  </linearGradient>
+                </defs>
+                <path
+                  stroke="#303942"
+                  stroke-dasharray="3 5"
+                  d="M0 12H360M0 42H360M0 72H360"
+                />
+                <path id="fill" fill="url(#fade)" />
+                <path
+                  id="trace"
+                  fill="none"
+                  stroke="#66dfb6"
+                  stroke-width="1.8"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </section>
+          </div>
         </div>
-        <div class="summary">
-          <span
-            ><i data-icon="server"></i
-            ><span id="session">Preparing runtime</span></span
-          >
-          <span
-            ><i data-icon="clock"></i><span id="uptime">00:00:00</span></span
-          >
-        </div>
-      </section>
-      <section id="game" class="panel" hidden>
+      </main>
+    </div>
+    <div id="notice" role="status" hidden></div>
+    <dialog id="setup" aria-labelledby="setupTitle">
+      <form id="setupForm">
         <div class="panelTop">
-          <h2><i data-icon="room"></i>Live room <span id="roomTick"></span></h2>
-          <a id="external" target="_blank" rel="noreferrer"
-            >Open separately <i data-icon="external"></i
-          ></a>
+          <h2 id="setupTitle">Choose a starting room</h2>
+          <button type="button" id="exitSetup" data-dismiss aria-label="Close">
+            ✕
+          </button>
         </div>
-        <div id="gameSlot">
-          <span id="gameLoading">Waiting for XXScreeps…</span>
+        <p id="setupHint"></p>
+        <div id="newFields" class="fields">
+          <label>Bot version<select id="version"></select></label>
+          <label
+            >World name<input
+              id="worldName"
+              maxlength="60"
+              placeholder="Development"
+          /></label>
         </div>
-      </section>
-      <div class="bottom">
-        <section class="panel feed">
-          <div id="tabs">
-            <button data-tab="events" aria-pressed="true">
-              <i data-icon="activity"></i>Activity</button
-            ><button data-tab="console">
-              <i data-icon="terminal"></i>Console</button
-            ><button data-tab="memory"><i data-icon="db"></i>Memory</button>
+        <div class="picker">
+          <section>
+            <div class="mapHead">
+              <label
+                >Room
+                <select id="roomChoice"></select
+              ></label>
+              <button type="button" id="random">Random room</button>
+            </div>
+            <div id="sector" aria-label="Available rooms"></div>
+            <div class="legend">
+              <span>Selectable</span><span>Unavailable</span>
+            </div>
+          </section>
+          <section>
+            <div class="mapHead">
+              <div class="coords">
+                <label
+                  >X<input id="coordX" type="number" min="1" max="48" required
+                /></label>
+                <label
+                  >Y<input id="coordY" type="number" min="1" max="48" required
+                /></label>
+              </div>
+              <button type="button" id="autoTile">Auto place</button>
+            </div>
+            <canvas
+              id="terrain"
+              height="500"
+              width="500"
+              aria-label="Room terrain. Click an open tile or enter spawn coordinates above."
+            ></canvas>
+            <div class="legend" id="tileHint" aria-live="polite"></div>
+          </section>
+        </div>
+        <div id="options">
+          <div class="fields">
+            <label
+              >Default entry<input id="entryPath" maxlength="250" required
+            /></label>
+            <label
+              >Tick interval (ms)<input
+                id="interval"
+                type="number"
+                min="50"
+                max="60000"
+                required
+            /></label>
           </div>
-          <div id="lines"></div>
-        </section>
-        <section class="panel stats">
-          <div class="panelTop">
-            <h2><i data-icon="pulse"></i>Tick performance</h2>
-            <small id="sampleCount"></small>
-          </div>
-          <div class="metrics">
-            <div><small>Bot tick</small><strong id="tick">—</strong></div>
-            <div><small>Last tick</small><strong id="duration">—</strong></div>
-            <div><small>Average</small><strong id="average">—</strong></div>
-          </div>
-          <svg
-            viewBox="0 0 360 82"
-            id="chart"
-            preserveAspectRatio="none"
-            aria-label="Recent tick durations"
+          <label class="toggle"
+            ><input type="checkbox" id="gitHistory" />Archive new baselines in a
+            separate local Git history</label
           >
-            <defs>
-              <linearGradient id="fade" x2="0" y2="1">
-                <stop stop-color="#5ee5bb" stop-opacity=".31" />
-                <stop offset="1" stop-color="#5ee5bb" stop-opacity="0" />
-              </linearGradient>
-            </defs>
-            <path
-              stroke="#303942"
-              stroke-dasharray="3 5"
-              d="M0 12H360M0 42H360M0 72H360"
-            />
-            <path id="fill" fill="url(#fade)" />
-            <path
-              id="trace"
-              fill="none"
-              stroke="#66dfb6"
-              stroke-width="1.8"
-              stroke-linejoin="round"
-            />
-          </svg>
-        </section>
-      </div>
-    </main>
+          <small
+            >Stored in .tscreeps/versions/history.git. Your repository stays
+            untouched.</small
+          >
+        </div>
+        <label class="toggle" id="pauseOption"
+          ><input type="checkbox" id="startPaused" checked />Pause at tick
+          0</label
+        >
+        <div class="actions">
+          <button type="button" id="restore">Use W1N1</button
+          ><button class="primary" id="submitSetup">Start world</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="inputDialog" aria-labelledby="inputTitle">
+      <form id="inputForm">
+        <h2 id="inputTitle"></h2>
+        <p id="inputHint"></p>
+        <label id="inputLabel" for="inputValue"></label>
+        <input id="inputValue" required />
+        <div class="actions">
+          <button type="button" data-dismiss>Cancel</button
+          ><button class="primary" id="submitValue"></button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="details">
       <div class="panelTop">
         <h2 id="dialogTitle"></h2>

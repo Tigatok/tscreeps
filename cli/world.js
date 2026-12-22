@@ -3,8 +3,8 @@ import { randomUUID } from 'node:crypto'
 import { copyFile, cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { cache, command, engineNode, runtime } from './setup.js'
+import { defaultWorld, validateWorld } from './settings.js'
 
-export const room = 'W1N1'
 const timeout = 45_000
 
 // One isolated directory and child per run. The upstream import command can wipe
@@ -26,12 +26,17 @@ export class World {
   }
 
   #preparing
-  start(code, port, report) {
+  start(code, port, report, setup = defaultWorld) {
     this.#abort.signal.throwIfAborted()
-    return (this.#preparing = this.#start(code, port, report))
+    return (this.#preparing = this.#start(
+      code,
+      port,
+      report,
+      validateWorld(setup),
+    ))
   }
 
-  async #start(code, port, report) {
+  async #start(code, port, report, { room, spawn }) {
     const node = engineNode()
     const signal = this.#abort.signal
     const dir = (this.#dir = await mkdtemp(path.join(cache, 'world-')))
@@ -94,7 +99,16 @@ export class World {
     report('Seeding the local world')
     await xx('import', '--dont-overwrite')
     report('Placing Spawn1 in ' + room)
-    await xx('manage', 'bot', 'add', 'Local', 'bot', '--spawn', room, '25,25')
+    await xx(
+      'manage',
+      'bot',
+      'add',
+      'Local',
+      'bot',
+      '--spawn',
+      room,
+      spawn.x + ',' + spawn.y,
+    )
     signal.throwIfAborted()
     const child = (this.#child = fork(
       path.join(dir, 'bridge.mjs'),

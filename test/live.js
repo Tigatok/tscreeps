@@ -286,3 +286,130 @@ test(
     }
   },
 )
+
+test(
+  'pick a room, save a baseline and compare independent worlds at one tick',
+  { timeout: 150000 },
+  async (t) => {
+    const entry = await fixture(t)
+    const dir = path.dirname(entry)
+    const options = {
+      entry,
+      dir,
+      project: 'experiments',
+      port: 0,
+      gamePort: 0,
+      interactive: true,
+      autoOpen: false,
+    }
+    let server = await serve(options)
+    t.after(async () => server.stop())
+    const base = () => 'http://127.0.0.1:' + server.session.info.port
+    const get = async (id) =>
+      (
+        await fetch(base() + '/state', {
+          headers: id ? { 'X-TScreeps-World': id } : {},
+        })
+      ).json()
+    const send = async (action, body = {}, id) => {
+      const headers = {
+        origin: base(),
+        'X-TScreeps': '1',
+        'X-TScreeps-Session': server.session.info.id,
+      }
+      if (id) headers['X-TScreeps-World'] = id
+      return fetch(base() + '/control/' + action, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body),
+      })
+    }
+    const command = async (...args) => {
+      const response = await send(...args)
+      const text = await response.text()
+      assert.ok(response.ok, args[0] + ': ' + text)
+      return text ? JSON.parse(text) : {}
+    }
+    const until = async (id, predicate) => {
+      for (let i = 0; i < 400; i++) {
+        const s = await get(id)
+        assert.ok(!s.error, s.error)
+        if (predicate(s)) return s
+        await wait(50)
+      }
+      assert.fail('World failed to reach the expected state')
+    }
+    const initial = await get()
+    assert.ok(initial.firstRun)
+    assert.equal(initial.worlds.length, 0)
+    const map = await (await fetch(base() + '/atlas')).json()
+    assert.equal(map.W2N2.length, 50)
+    assert.equal(map.W0N0, undefined)
+    const blocked = { room: 'W2N1', spawn: { x: 25, y: 25 } }
+    assert.equal((await send('settings', { world: blocked })).status, 400)
+    assert.ok(!existsSync(path.join(dir, 'tscreeps.json')))
+    const world = { room: 'W2N2', spawn: { x: 25, y: 25 } }
+    const { worldId: a } = await command('settings', {
+      entry: 'bot.ts',
+      world,
+      tickSpeed: 300,
+    })
+    await command('pause', {}, a)
+    assert.equal((await get(a)).room, world.room)
+    assert.equal((await send('reset', { world: blocked }, a)).status, 400)
+    const { version } = await command('save', { name: 'First' }, a)
+    assert.equal(
+      (await send('new', { version: '../../outside' }, a)).status,
+      400,
+    )
+    assert.equal((await send('until', { target: -1 }, a)).status, 400)
+    await command('settings', {
+      entry: 'bot.ts',
+      world: { ...world, room: 'W1N1' },
+    })
+    assert.equal((await get(a)).room, world.room)
+    assert.equal((await get(a)).tickSpeed, 300)
+    await writeFile(entry, 'export function loop(){Memory.n=(Memory.n??0)+2}')
+    await until(a, (s) => s.revision >= 2 && s.refreshing)
+    await command('reset', { paused: true }, a)
+    const { worldId: b } = await command('new', { version }, a)
+    const live = await get(a),
+      frozen = await get(b)
+    assert.equal(live.tick, 0)
+    assert.equal(frozen.tick, 0)
+    assert.equal(frozen.room, world.room)
+    assert.deepEqual(frozen.spawn, live.spawn)
+    assert.notEqual(live.enginePid, frozen.enginePid)
+    assert.notEqual(live.gamePort, frozen.gamePort)
+    assert.notEqual(live.folder, frozen.folder)
+    assert.equal(frozen.worlds.length, 2)
+    assert.equal(frozen.versions[0].code, undefined)
+    assert.equal((await send('save', { name: 'nested' }, b)).status, 400)
+    await Promise.all([a, b].map((id) => command('until', { target: 20 }, id)))
+    for (const [id, n] of [
+      [a, 42],
+      [b, 21],
+    ]) {
+      const state = await until(id, (s) => s.tick === 20)
+      assert.equal(state.target, null)
+      assert.equal(JSON.parse(state.memory).n, n)
+    }
+    await command('close', {}, a)
+    assert.equal((await send('step', {}, a)).status, 409)
+    assert.ok(!existsSync(live.folder))
+    assert.equal((await get(b)).tick, 20)
+    await server.stop()
+    assert.ok(!existsSync(frozen.folder))
+    server = await serve(options)
+    const next = await get()
+    assert.equal(next.firstRun, false)
+    assert.equal(next.room, 'W1N1')
+    assert.equal(next.versions[0].id, version)
+    await command('close', {}, next.worldId)
+    assert.equal((await get()).worlds.length, 0)
+    const restored = await command('new', { version })
+    const saved = await get(restored.worldId)
+    assert.equal(saved.room, world.room)
+    assert.equal(JSON.parse(saved.memory).n, 1)
+  },
+)

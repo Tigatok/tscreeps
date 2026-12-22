@@ -2,7 +2,7 @@ import { build, mapError } from './build.js'
 import { ensureEngine, version } from './setup.js'
 import { World } from './world.js'
 
-export async function testBot(entry, ticks, json) {
+export async function testBot(entry, ticks, json, setup) {
   if (!Number.isInteger(ticks) || ticks < 1 || ticks > 10000)
     throw Error('Choose 1 to 10000 ticks.')
   const report = (s) => {
@@ -19,7 +19,7 @@ export async function testBot(entry, ticks, json) {
   process.on('SIGTERM', stop)
   try {
     await ensureEngine(report, abort.signal)
-    let frame = await world.start(code, 0, report)
+    let frame = await world.start(code, 0, report, setup)
     for (let count = 1; count <= ticks; count++) {
       if (count !== 1) frame = await world.tick()
       const { tick, logs, memory } = frame

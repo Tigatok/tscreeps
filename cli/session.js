@@ -1,8 +1,8 @@
 import path from 'node:path'
 import { watch, mapError } from './build.js'
 import { watchTypes } from './typecheck.js'
-import { World, room } from './world.js'
-import { cache, ensureEngine, version } from './setup.js'
+import { World } from './world.js'
+import { cache, version } from './setup.js'
 
 // All callers share one queue. Never apply builds concurrently with a tick.
 export class Session {
@@ -16,14 +16,31 @@ export class Session {
   #probe
   #abort = new AbortController()
 
-  constructor(entry, port, gamePort, project) {
+  constructor({
+    entry,
+    port,
+    gamePort,
+    project,
+    world,
+    tickSpeed,
+    id,
+    name,
+    baseline,
+    paused,
+  }) {
+    this.baseline = baseline
+    this.paused = paused
     this.entry = entry
     this.gamePort = gamePort
     this.state = {
       project,
-      room,
+      worldId: id,
+      name,
+      baseline: baseline?.id,
+      tickSpeed,
+      ...world,
       version,
-      entry: path.relative(process.cwd(), entry),
+      entry: baseline?.entry ?? path.relative(process.cwd(), entry),
       port,
       gamePort,
       started: Date.now(),
@@ -60,8 +77,26 @@ export class Session {
     console.log(stage)
   }
 
+  snapshot() {
+    if (
+      this.baseline ||
+      !this.#desired ||
+      this.state.buildError ||
+      !this.state.ready
+    )
+      throw Error('Wait for a successful live build before saving.')
+    return this.#desired
+  }
+
   async start() {
     this.log('CLI', 'Dashboard listening on 127.0.0.1:' + this.state.port)
+    if (this.baseline) {
+      this.#desired = this.baseline
+      this.state.bytes = Buffer.byteLength(this.baseline.code)
+      this.state.revision = this.baseline.revision
+      this.log('Build', 'Frozen baseline · ' + this.baseline.name)
+      return this.reset(this.paused)
+    }
     this.#checker = watchTypes(this.entry, (types) => {
       this.state.types = types
       if (types.status === 'error' || types.status === 'unavailable') {
@@ -92,12 +127,13 @@ export class Session {
       this.#schedule()
     })
     if (this.#abort.signal.aborted) return this.#watcher.dispose()
-    await this.reset()
+    await this.reset(this.paused)
   }
 
   #pause() {
     this.state.running = false
     this.state.remaining = 0
+    this.state.target = null
     clearTimeout(this.#timer)
   }
 
@@ -113,7 +149,7 @@ export class Session {
     this.log('Server', 'Engine stopped. Check the error and reset to retry.')
   }
 
-  async reset() {
+  async reset(paused = false) {
     const s = this.state
     if (s.resetting) return
     this.#pause()
@@ -125,7 +161,7 @@ export class Session {
       generation: s.generation + 1,
       resetting: true,
       ready: false,
-      running: !s.buildError,
+      running: !paused && !s.buildError,
       error: null,
       stage: 'Preparing runtime',
       folder: null,
@@ -141,7 +177,6 @@ export class Session {
     })
     try {
       await old?.close()
-      await ensureEngine(this.#report, this.#abort.signal)
       this.#abort.signal.throwIfAborted()
       this.#world = new World((err) => this.#fail(err))
       const world = this.#world
@@ -150,6 +185,7 @@ export class Session {
         this.#loaded?.code || 'exports.loop = () => {}',
         this.gamePort,
         this.#report,
+        s,
       )
       if (this.#world !== world) return
       s.folder = world.folder
@@ -157,7 +193,7 @@ export class Session {
       s.stage = 'Ready'
       this.log(
         'Server',
-        'XXScreeps ' + version + ' ready · ' + room + ' · PID ' + s.enginePid,
+        'XXScreeps ' + version + ' ready · ' + s.room + ' · PID ' + s.enginePid,
       )
       this.#accept(frame)
       const probe = async () => {
@@ -193,6 +229,7 @@ export class Session {
     if (tick !== (s.tick ?? -1) + 1)
       throw Error('World clock changed unexpectedly. Please reset.')
     s.tick = tick
+    if (s.target != null && tick >= s.target) this.#pause()
     Object.assign(s, { memory, memoryBytes, truncated })
     if (elapsed != null) {
       s.samples.push(+elapsed.toFixed(1))
@@ -218,7 +255,10 @@ export class Session {
       s.ready &&
       !s.resetting &&
       !s.buildError &&
-      (this.#desired !== this.#loaded || s.running || s.remaining)
+      (this.#desired !== this.#loaded ||
+        s.running ||
+        s.remaining ||
+        s.target != null)
     ) {
       this.#timer = setTimeout(() => this.#advance(), ms)
     }
@@ -252,7 +292,7 @@ export class Session {
         this.#accept(frame, elapsed)
         s.refreshing = false
         if (s.running && this.#loaded === this.#desired)
-          delay = Math.max(0, 700 / s.speed - elapsed)
+          delay = Math.max(0, s.tickSpeed / s.speed - elapsed)
       }
     } catch (err) {
       if (this.#world === world) this.#fail(err)
@@ -262,21 +302,27 @@ export class Session {
     }
   }
 
-  action(command) {
+  action(command, target) {
     const s = this.state
     if (s.resetting) return false
-    if (command === 'reset') {
-      this.log('CLI', 'Discarding disposable world and starting a new one')
-      void this.reset()
-      return true
-    }
     if (!s.ready || s.buildError) return false
     if (command === 'pause') this.#pause()
-    else if (command === 'run') {
+    else if (command === 'until') {
+      if (
+        !Number.isSafeInteger(target) ||
+        target <= s.tick ||
+        target > s.tick + 1000000
+      )
+        throw Error('Choose a future bot tick within the next million ticks.')
+      this.#pause()
+      s.target = target
+    } else if (command === 'run') {
+      s.target = null
       s.running = true
       s.remaining = 0
     } else if (command === 'step' || command === 'ten') {
       s.running = false
+      s.target = null
       s.remaining += command === 'step' ? 1 : 10
     } else if (['1x', '2x', '4x'].includes(command))
       s.speed = Number(command[0])
@@ -285,6 +331,7 @@ export class Session {
     this.log(
       'CLI',
       {
+        until: 'Run to tick ' + target,
         pause: 'Paused',
         run: 'Running',
         step: 'Step one tick',

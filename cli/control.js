@@ -71,14 +71,19 @@ async function inspect(port) {
       enginePid: s.enginePid,
       entry: s.entry,
       tick: s.tick,
+      worlds: s.worlds,
       status:
-        s.error || s.buildError
-          ? 'error'
-          : !s.ready
-            ? 'starting'
-            : s.running
-              ? 'running'
-              : 'paused',
+        !s.worlds?.length && s.prepared
+          ? s.firstRun
+            ? 'setup'
+            : 'idle'
+          : s.error || s.buildError
+            ? 'error'
+            : !s.ready
+              ? 'starting'
+              : s.running || s.target != null
+                ? 'running'
+                : 'paused',
       types: s.types?.status,
     }
   } catch {
@@ -94,26 +99,37 @@ export async function manage(cmd, port, json) {
     return print(
       { sessions },
       sessions
-        .map(
-          (s) =>
+        .map((s) => {
+          const lines = [
             s.project +
-            ' · ' +
-            s.status +
-            ' · tick ' +
-            (s.tick ?? '—') +
-            ' · TypeScript ' +
-            (s.types ?? 'pending') +
-            '\n  Dashboard ' +
-            s.url +
-            ' (PID ' +
-            s.pid +
-            ')\n  XXScreeps http://127.0.0.1:' +
-            s.gamePort +
-            ' (PID ' +
-            (s.enginePid ?? '—') +
-            ')\n  Watching ' +
-            s.entry,
-        )
+              ' · ' +
+              s.status +
+              ' · TypeScript ' +
+              (s.types ?? 'pending'),
+            '  Dashboard ' + s.url + ' (PID ' + s.pid + ')',
+          ]
+          for (const w of s.worlds ?? [s]) {
+            lines.push(
+              '  ' +
+                (w.name ?? 'XXScreeps') +
+                ' http://127.0.0.1:' +
+                w.gamePort +
+                ' (PID ' +
+                (w.enginePid ?? '—') +
+                ') · tick ' +
+                (w.tick ?? '—') +
+                (w.error
+                  ? ' · error'
+                  : w.running
+                    ? ' · running'
+                    : w.ready
+                      ? ' · paused'
+                      : ''),
+            )
+          }
+          lines.push('  Entry ' + s.entry)
+          return lines.join('\n')
+        })
         .join('\n') || 'No active dashboard found for this project.',
     )
   }

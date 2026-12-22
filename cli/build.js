@@ -77,7 +77,7 @@ export async function watch(entry, onBuild) {
     ...options(entry),
     write: false,
     sourcemap: 'external',
-    sourcesContent: false,
+    sourcesContent: true,
     plugins: [
       {
         name: 'local',

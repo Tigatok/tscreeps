@@ -4,7 +4,8 @@ import { spawn } from 'node:child_process'
 import path from 'node:path'
 import { readFileSync } from 'node:fs'
 import { root } from './setup.js'
-import { Session } from './session.js'
+import { Workspace } from './workspace.js'
+import { preferences, atlas } from './settings.js'
 import { register } from './control.js'
 
 const host = '127.0.0.1'
@@ -29,23 +30,55 @@ function open(url) {
   child.unref()
 }
 
-export async function serve({ entry, port, gamePort, project, autoOpen }) {
+async function freePort() {
+  const probe = createServer()
+  try {
+    return await listen(probe, 0)
+  } finally {
+    probe.close()
+  }
+}
+
+async function payload(req) {
+  let data = ''
+  req.setEncoding('utf8')
+  for await (const chunk of req) {
+    data += chunk
+    if (data.length > 8192) throw Error('Request too large.')
+  }
+  if (!data) return {}
+  const value = JSON.parse(data)
+  if (!value || Array.isArray(value) || typeof value !== 'object')
+    throw Error('Expected an object.')
+  return value
+}
+
+export async function serve({
+  entry,
+  port,
+  gamePort,
+  project,
+  autoOpen,
+  interactive = autoOpen,
+  dir = process.cwd(),
+  config = preferences(dir),
+}) {
   const assets = new Map([
     ['/', ['index.html', 'text/html']],
     ['/style.css', ['style.css', 'text/css']],
     ['/app.js', ['app.js', 'text/javascript']],
+    ['/experiments.js', ['experiments.js', 'text/javascript']],
+    ['/experiments.css', ['experiments.css', 'text/css']],
   ])
   let session, unregister, stopping
-  const server = http.createServer((req, res) => {
+  const server = http.createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     res.setHeader('X-Frame-Options', 'DENY')
     res.setHeader('Referrer-Policy', 'no-referrer')
     res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-src http://127.0.0.1:" +
-        gamePort +
-        "; frame-ancestors 'none'",
+      "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-src http://127.0.0.1:*; frame-ancestors 'none'",
     )
     const end = (status, data = '', type = 'text/plain') =>
       res
@@ -59,7 +92,13 @@ export async function serve({ entry, port, gamePort, project, autoOpen }) {
       return end(403)
     if (req.method === 'GET') {
       if (req.url === '/state')
-        return end(200, JSON.stringify(session.state), 'application/json')
+        return end(
+          200,
+          JSON.stringify(session.view(req.headers['x-tscreeps-world'])),
+          'application/json',
+        )
+      if (req.url === '/atlas' && session.prepared)
+        return end(200, JSON.stringify(atlas()), 'application/json')
       const asset = assets.get(req.url)
       if (asset) {
         try {
@@ -81,7 +120,7 @@ export async function serve({ entry, port, gamePort, project, autoOpen }) {
       )
         return end(403)
       const id = req.headers['x-tscreeps-session']
-      if (stopping || (id !== undefined && id !== session.state.id))
+      if (stopping || (id !== undefined && id !== session.info.id))
         return end(409)
       const command = req.url.slice('/control/'.length)
       if (command === 'stop') {
@@ -93,15 +132,18 @@ export async function serve({ entry, port, gamePort, project, autoOpen }) {
         )
         return
       }
-      if (command === 'reset' && id) {
-        if (session.state.resetting) return end(409)
-        void session.reset().then(
-          () => end(session.state.ready ? 204 : 500),
-          () => end(500),
+      try {
+        const result = await session.control(
+          command,
+          req.headers['x-tscreeps-world'],
+          await payload(req),
         )
-        return
+        if (!result) return end(409, 'World unavailable or busy. Try again.')
+        if (result === true) return end(204)
+        return end(200, JSON.stringify(result), 'application/json')
+      } catch (err) {
+        return end(400, err.message)
       }
-      return end(session.action(command) ? 204 : 409)
     }
     end(404)
   })
@@ -124,7 +166,16 @@ export async function serve({ entry, port, gamePort, project, autoOpen }) {
   }
 
   const origin = 'http://' + host + ':' + port
-  session = new Session(entry, port, gamePort, project)
+  session = new Workspace({
+    entry,
+    port,
+    gamePort,
+    project,
+    config,
+    interactive,
+    freePort,
+    dir,
+  })
   // pnpm and the terminal can both deliver an interrupt. Keep handlers
   // installed until the world, compiler and registration have been removed.
   function stop(reply = false) {
@@ -149,7 +200,7 @@ export async function serve({ entry, port, gamePort, project, autoOpen }) {
   process.on('SIGINT', onSignal)
   process.on('SIGTERM', onSignal)
   try {
-    unregister = register(session.state)
+    unregister = register(session.info)
   } catch (err) {
     await stop()
     throw err
@@ -165,7 +216,7 @@ export async function serve({ entry, port, gamePort, project, autoOpen }) {
       gamePort +
       '\n  Watching    ' +
       entry +
-      '\n  Ctrl+C stops this disposable world. In another terminal, use pnpm run status or pnpm run stop.\n',
+      '\n  Ctrl+C stops all worlds on this dashboard. In another terminal, use pnpm run status or pnpm run stop.\n',
   )
   if (autoOpen) open(origin)
   try {

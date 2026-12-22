@@ -7,6 +7,7 @@ import { create } from './cli/create.js'
 import { build, entryFile } from './cli/build.js'
 import { testBot } from './cli/test.js'
 import { serve } from './cli/server.js'
+import { preferences } from './cli/settings.js'
 import { manage } from './cli/control.js'
 
 const help = `TScreeps · local TypeScript tools for Screeps World
@@ -18,7 +19,7 @@ const help = `TScreeps · local TypeScript tools for Screeps World
   tscreeps doctor [--json]
   tscreeps status|stop|restart [--port 43140] [--json]
 
-Stop and restart discard the world and Memory. Restart keeps the dashboard open.
+Stop closes every world. Restart resets the primary world. Saved baselines persist.
 Use --local to bundle a copy of this CLI instead of installing it from npm.
 
 A directory name alone also creates a bot. Dev and test use isolated local worlds.
@@ -82,7 +83,7 @@ async function main() {
   }
   if (dir) throw Error('Use --entry to choose a bot file.')
   if (cmd === 'doctor') {
-    const entry = v.entry || 'src/main.ts'
+    const entry = v.entry || preferences().values.entry
     const info = {
       cli: pkg.version,
       node: process.version,
@@ -101,15 +102,18 @@ async function main() {
             .join('\n'),
     )
   }
-  const entry = entryFile(v.entry)
+  const config = preferences()
+  const entry = entryFile(v.entry ?? config.values.entry)
   if (cmd === 'build') {
     await build(entry, true)
     return console.log('Built dist/main.js')
   }
-  if (cmd === 'test') return testBot(entry, Number(v.ticks ?? 100), v.json)
+  if (cmd === 'test')
+    return testBot(entry, Number(v.ticks ?? 100), v.json, config.values.world)
   const dashboard = port(v.port, 43140)
   const game = port(v['game-port'], dashboard + 1)
   return serve({
+    config,
     entry,
     port: dashboard,
     gamePort: game,

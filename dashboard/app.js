@@ -1,5 +1,8 @@
 const $ = (id) => document.getElementById(id)
 const icons = {
+  bookmark: 'M6 3h12v18l-6-4-6 4z',
+  settings: 'M3 7h5m4 0h9M3 17h10m4 0h4M8 4h4v6H8zM13 14h4v6h-4z',
+  square: 'M5 5h14v14H5z',
   map: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
   room: 'M3 4h18v13H3zM8 21h8M12 18v3M4 8h16',
   topology: 'M9 2h6v6H9zM2 16h6v6H2zM16 16h6v6h-6zM12 8v4M5 16v-4h14v4',
@@ -59,17 +62,18 @@ const bytes = (n) => (n > 1023 ? (n / 1024).toFixed(1) + ' KB' : n + ' B')
 const url = () => 'http://127.0.0.1:' + state.gamePort + '/room/' + state.room
 const isRoom = () => location.hash === '#room'
 function view() {
+  if (!state?.worldId) return
   const room = isRoom()
   $('overview').hidden = room
   $('game').hidden = !room
-  put('title', room ? 'Room ' + (state?.room ?? '') : 'Local world')
+  put('title', room ? 'Room ' + (state?.room ?? '') : state.name)
   for (const key of ['overview', 'room']) {
     if ((key === 'room') === room)
       $(key + 'Link').setAttribute('aria-current', 'page')
     else $(key + 'Link').removeAttribute('aria-current')
   }
   if (!state) return
-  const session = state.started + '-' + state.generation
+  const session = state.worldId + '-' + state.generation
   if ((!state.ready || roomGeneration !== session) && $('frame'))
     $('frame').remove()
   if (room && connected && state.api && !$('frame')) {
@@ -173,6 +177,12 @@ function render() {
   if (!s) return
   put('project', s.project)
   put('host', location.host)
+  $('shutdown').disabled = !connected || busy
+  roster(s)
+  if (!s.worldId) {
+    $('frame')?.remove()
+    return
+  }
   put('entry', s.entry)
   put(
     'bundleInfo',
@@ -206,7 +216,7 @@ function render() {
   )
   $('external').href = url()
   const issue = s.buildError || s.error
-  const run = connected && s.ready && s.running && !issue
+  const run = connected && s.ready && (s.running || s.target != null) && !issue
   put(
     'status',
     !connected
@@ -244,9 +254,9 @@ function render() {
   if (connected && s.refreshing && !issue)
     put('session', 'New code loaded · next tick refreshes the sandbox')
   const disabled = !connected || !s.ready || busy || !!s.buildError
-  const label = s.running ? 'Pause' : 'Run'
+  const label = run ? 'Pause' : 'Run'
   if ($('play').textContent.trim() !== label)
-    $('play').replaceChildren(icon(s.running ? 'pause' : 'play'), label)
+    $('play').replaceChildren(icon(run ? 'pause' : 'play'), label)
   for (const b of document.querySelectorAll('[data-command],#play,#speed'))
     b.disabled = disabled
   $('reset').disabled = !connected || s.resetting || busy
@@ -270,12 +280,14 @@ function detail(which) {
   const s = state
   const [description, info, tab] = {
     source: [
-      'The CLI watches this entry file and its imports for changes. Save an edit to rebuild the bot.',
+      s.baseline
+        ? 'This snapshot is frozen. Editing the live source will not change it.'
+        : 'The CLI watches this entry file and its imports for changes. Save an edit to rebuild the bot.',
       {
         Entry: s.entry,
         Project: s.project,
-        Watcher: 'esbuild',
-        TypeScript: s.types?.status ?? 'Starting',
+        Watcher: s.baseline ? 'Off' : 'esbuild',
+        TypeScript: s.baseline ? 'Snapshot' : (s.types?.status ?? 'Starting'),
         Process: 'CLI · ' + s.pid,
       },
       'events',
@@ -362,67 +374,92 @@ for (const dialog of document.querySelectorAll('dialog'))
   dialog.onclick = (e) => {
     if (e.target === dialog && !dialog.matches(':hover')) dialog.close()
   }
+let requestNumber = 0
 async function refresh() {
+  const request = ++requestNumber
   try {
-    const res = await fetch('/state', { signal: AbortSignal.timeout(2500) })
+    const res = await fetch('/state', {
+      headers: selectedWorld ? { 'X-TScreeps-World': selectedWorld } : {},
+      signal: AbortSignal.timeout(2500),
+    })
     if (!res.ok) throw Error('Unavailable')
-    state = await res.json()
+    const result = await res.json()
+    if (request !== requestNumber) return
+    if (state && result.worldId !== state.worldId) {
+      // A world may have been closed in another tab. Never submit a dialog
+      // that was opened for a different world.
+      for (const dialog of document.querySelectorAll('dialog[open]'))
+        dialog.close()
+      lastFeed = ''
+    }
+    state = result
+    selectedWorld = state.worldId
     connected = true
     stopped = false
   } catch {
+    if (request !== requestNumber) return
     connected = false
     put('status', 'Disconnected')
   }
   render()
 }
-async function command(name) {
-  if (busy) return
+async function command(name, body) {
+  if (busy || !connected) return false
   busy = true
+  render()
   try {
+    const headers = { 'X-TScreeps': '1', 'X-TScreeps-Session': state.id }
+    if (state.worldId) headers['X-TScreeps-World'] = state.worldId
     const res = await fetch('/control/' + name, {
       method: 'POST',
-      headers: { 'X-TScreeps': '1', 'X-TScreeps-Session': state.id },
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
     })
-    if (!res.ok) throw Error('Command refused')
+    if (!res.ok) throw Error((await res.text()) || 'Command refused')
+    if (res.status === 200) {
+      const result = await res.json()
+      if (result.worldId) selectedWorld = result.worldId
+    }
     if (name === 'stop') {
       stopped = true
       $('frame')?.remove()
     }
-  } catch {
-    put('status', 'Unavailable')
+    return true
+  } catch (err) {
+    notify(err.message)
+    return false
   } finally {
     busy = false
     await refresh()
   }
 }
-$('play').onclick = () => command(state.running ? 'pause' : 'run')
+$('play').onclick = () =>
+  command(state.running || state.target != null ? 'pause' : 'run')
 $('speed').onchange = (e) => command(e.target.value)
 function confirmAction(action) {
   const stop = action === 'stop'
   put(
     'confirmTitle',
-    stop ? 'Shut down the local server?' : 'Reset this world?',
+    stop ? 'Shut down the dashboard?' : 'Stop ' + state.name + '?',
   )
   put(
     'confirmMessage',
     (stop
-      ? 'This stops the dashboard and XXScreeps. Run pnpm dev to start again.'
-      : 'This starts a fresh world with your latest code.') +
-      ' The current world and Memory will be lost. Your TypeScript files stay in place.',
+      ? 'All running worlds and their Memory will be discarded.'
+      : 'Only this world and its Memory will be discarded.') +
+      ' Saved baselines and your source files stay in place.',
   )
-  put('discard', stop ? 'Shut down' : 'Reset world')
+  put('discard', stop ? 'Shut down' : 'Stop world')
   $('discard').onclick = () => {
     $('confirm').close()
     command(action)
   }
   $('confirm').showModal()
 }
-$('reset').onclick = () => confirmAction('reset')
 $('shutdown').onclick = () => confirmAction('stop')
 for (const b of document.querySelectorAll('[data-command]'))
   b.onclick = () => command(b.dataset.command)
 async function poll() {
-  await refresh()
+  if (!busy) await refresh()
   setTimeout(poll, stopped ? 3500 : document.hidden ? 1500 : 350)
 }
-poll()
