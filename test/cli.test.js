@@ -28,6 +28,7 @@ test('create produces a portable bot with optional agent instructions and refuse
     '--pm',
     'pnpm',
     '--agents',
+    '--local',
     '--no-install',
   )
   assert.equal(result.status, 0, result.stderr)
@@ -35,6 +36,8 @@ test('create produces a portable bot with optional agent instructions and refuse
   assert.equal(manifest.packageManager, pkg.packageManager)
   assert.equal(manifest.devDependencies[pkg.name], 'file:tscreeps-cli.tgz')
   assert.equal(manifest.scripts.dev, 'tscreeps dev')
+  for (const cmd of ['status', 'stop', 'restart'])
+    assert.equal(manifest.scripts[cmd], 'tscreeps ' + cmd)
   assert.deepEqual((await readdir(dir)).sort(), [
     '.gitignore',
     '.nvmrc',
@@ -78,8 +81,12 @@ test('invalid input fails before starting the engine', async (t) => {
   await writeFile(path.join(cwd, 'bot.ts'), 'export function loop() {}')
   for (const args of [
     ['create'],
+    ['deploy'],
     ['init', 'x', 'y'],
     ['create', 'bot', '--pm', 'foo'],
+    ['status', '--port', '-5'],
+    ['stop'],
+    ['restart'],
     ['dev', '--entry', 'bot.ts', '--port', '0'],
     ['test', '--entry', 'bot.ts', '--ticks', '-1'],
   ]) {

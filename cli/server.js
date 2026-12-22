@@ -5,6 +5,7 @@ import path from 'node:path'
 import { readFileSync } from 'node:fs'
 import { root } from './setup.js'
 import { Session } from './session.js'
+import { register } from './control.js'
 
 const host = '127.0.0.1'
 async function listen(server, port) {
@@ -34,7 +35,7 @@ export async function serve({ entry, port, gamePort, project, autoOpen }) {
     ['/style.css', ['style.css', 'text/css']],
     ['/app.js', ['app.js', 'text/javascript']],
   ])
-  let session
+  let session, unregister, stopping
   const server = http.createServer((req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     res.setHeader('X-Frame-Options', 'DENY')
@@ -79,7 +80,28 @@ export async function serve({ entry, port, gamePort, project, autoOpen }) {
         req.headers['x-tscreeps'] !== '1'
       )
         return end(403)
-      return end(session.action(req.url.slice('/control/'.length)) ? 204 : 409)
+      const id = req.headers['x-tscreeps-session']
+      if (stopping || (id !== undefined && id !== session.state.id))
+        return end(409)
+      const command = req.url.slice('/control/'.length)
+      if (command === 'stop') {
+        res.setHeader('Connection', 'close')
+        res.once('finish', () => server.closeAllConnections())
+        void stop(true).then(
+          () => end(204),
+          () => end(500),
+        )
+        return
+      }
+      if (command === 'reset' && id) {
+        if (session.state.resetting) return end(409)
+        void session.reset().then(
+          () => end(session.state.ready ? 204 : 500),
+          () => end(500),
+        )
+        return
+      }
+      return end(session.action(command) ? 204 : 409)
     }
     end(404)
   })
@@ -103,18 +125,35 @@ export async function serve({ entry, port, gamePort, project, autoOpen }) {
 
   const origin = 'http://' + host + ':' + port
   session = new Session(entry, port, gamePort, project)
-  let stopping = false
-  const stop = async () => {
-    if (stopping) return
-    stopping = true
-    process.off('SIGTERM', stop)
-    process.off('SIGINT', stop)
-    server.close()
-    server.closeAllConnections()
-    await session.close()
+  // pnpm and the terminal can both deliver an interrupt. Keep handlers
+  // installed until the world, compiler and registration have been removed.
+  function stop(reply = false) {
+    return (stopping ??= (async () => {
+      server.close()
+      if (!reply) server.closeAllConnections()
+      try {
+        await session.close()
+      } finally {
+        process.off('SIGTERM', onSignal)
+        process.off('SIGINT', onSignal)
+        unregister?.()
+      }
+    })())
   }
-  process.on('SIGINT', stop)
-  process.on('SIGTERM', stop)
+  const onSignal = () => {
+    void stop().catch((err) => {
+      console.error(err.message)
+      process.exitCode = 1
+    })
+  }
+  process.on('SIGINT', onSignal)
+  process.on('SIGTERM', onSignal)
+  try {
+    unregister = register(session.state)
+  } catch (err) {
+    await stop()
+    throw err
+  }
   console.log(
     '\n  TScreeps  ' +
       project +
@@ -126,7 +165,7 @@ export async function serve({ entry, port, gamePort, project, autoOpen }) {
       gamePort +
       '\n  Watching    ' +
       entry +
-      '\n  Ctrl+C stops this disposable world.\n',
+      '\n  Ctrl+C stops this disposable world. In another terminal, use pnpm run status or pnpm run stop.\n',
   )
   if (autoOpen) open(origin)
   try {

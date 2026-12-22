@@ -3,7 +3,10 @@ import { copyFile, mkdir, readdir, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { root, pkg, command } from './setup.js'
 
-export async function create(dir, { pm, install, agents }) {
+export async function create(
+  dir,
+  { pm, install, agents, local = existsSync(path.join(root, '.git')) },
+) {
   const target = path.resolve(dir)
   if (!['pnpm', 'npm'].includes(pm))
     throw Error('Choose --pm pnpm or --pm npm.')
@@ -25,19 +28,22 @@ export async function create(dir, { pm, install, agents }) {
     await copy(f)
   await copy('bot/README.md', 'README.md')
   if (agents) await copy('bot/AGENTS.md', 'AGENTS.md')
-  // Keep generated projects portable before this CLI is published on npm.
-  // Pass the destination through the environment, never a shell argument.
-  await run('npm', ['pack', '--silent', '--ignore-scripts'], root, {
-    ...process.env,
-    npm_config_pack_destination: target,
-  })
-  const archive =
-    pkg.name.replace('@', '').replace('/', '-') + '-' + pkg.version + '.tgz'
-  await rename(
-    path.join(target, archive),
-    path.join(target, 'tscreeps-cli.tgz'),
-  )
-  const cli = 'file:tscreeps-cli.tgz'
+  // Source checkouts and --local can create bots before a release exists.
+  let cli = pkg.version
+  if (local) {
+    // Pass the destination through the environment, never a shell argument.
+    await run('npm', ['pack', '--silent', '--ignore-scripts'], root, {
+      ...process.env,
+      npm_config_pack_destination: target,
+    })
+    const archive =
+      pkg.name.replace('@', '').replace('/', '-') + '-' + pkg.version + '.tgz'
+    await rename(
+      path.join(target, archive),
+      path.join(target, 'tscreeps-cli.tgz'),
+    )
+    cli = 'file:tscreeps-cli.tgz'
+  }
   const manifest = {
     name:
       path
@@ -49,6 +55,9 @@ export async function create(dir, { pm, install, agents }) {
     ...(pm === 'pnpm' ? { packageManager: pkg.packageManager } : {}),
     scripts: {
       dev: 'tscreeps dev',
+      status: 'tscreeps status',
+      stop: 'tscreeps stop',
+      restart: 'tscreeps restart',
       doctor: 'tscreeps doctor',
       check: 'tsc --noEmit && tscreeps build',
       build: 'tscreeps build',

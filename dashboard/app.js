@@ -7,6 +7,7 @@ const icons = {
   step: 'M5 4l11 8-11 8zM19 4v16',
   play: 'M6 4l13 8-13 8z',
   pause: 'M6 5h3v14H6zM15 5h3v14h-3z',
+  power: 'M12 2v10M6 5a9 9 0 1 0 12 0',
   reset: 'M3 4v6h6M3.4 10a8.7 8.7 0 1 1 1.3 7',
   down: 'M6 9l6 6 6-6',
   bolt: 'M14 2 4 14h7l-1 8 10-13h-7z',
@@ -71,7 +72,7 @@ function view() {
   const session = state.started + '-' + state.generation
   if ((!state.ready || roomGeneration !== session) && $('frame'))
     $('frame').remove()
-  if (room && state.api && !$('frame')) {
+  if (room && connected && state.api && !$('frame')) {
     const frame = document.createElement('iframe')
     frame.id = 'frame'
     frame.title = 'Screeps client · ' + state.room
@@ -166,6 +167,7 @@ function online(node, wire, on, error = false) {
       !!on && state.running && !state.buildError && state.ready,
     )
 }
+let stopped = false
 function render() {
   const s = state
   if (!s) return
@@ -191,7 +193,9 @@ function render() {
   put(
     'session',
     !connected
-      ? 'Connection lost'
+      ? stopped
+        ? 'Servers stopped · Run pnpm dev to start a new world'
+        : 'Connection lost'
       : s.ready
         ? 'XXScreeps · PID ' + s.enginePid + ' · 127.0.0.1:' + s.gamePort
         : s.stage,
@@ -206,7 +210,9 @@ function render() {
   put(
     'status',
     !connected
-      ? 'Disconnected'
+      ? stopped
+        ? 'Stopped'
+        : 'Disconnected'
       : issue
         ? 'Error'
         : !s.ready
@@ -221,6 +227,20 @@ function render() {
     'badge ' + (!connected || issue ? 'error' : run ? 'live' : '')
   $('warning').hidden = !issue
   put('warning', issue || '')
+  const types = s.types
+  const count = types?.count || 0
+  $('diagnostics').hidden = !connected || !types?.message || !!s.buildError
+  put(
+    'diagnosticTitle',
+    types?.status === 'error'
+      ? 'TypeScript · ' +
+          count +
+          (count === 1 ? ' error' : ' errors') +
+          (count > 20 ? ' (first 20 shown)' : '')
+      : 'TypeScript checks unavailable',
+  )
+  put('diagnosticText', types?.message ?? '')
+  $('shutdown').disabled = !connected || busy
   if (connected && s.refreshing && !issue)
     put('session', 'New code loaded · next tick refreshes the sandbox')
   const disabled = !connected || !s.ready || busy || !!s.buildError
@@ -231,7 +251,7 @@ function render() {
     b.disabled = disabled
   $('reset').disabled = !connected || s.resetting || busy
   if (document.activeElement !== $('speed')) $('speed').value = s.speed + 'x'
-  online('source', 'sourceWire', connected)
+  online('source', 'sourceWire', connected, types?.status === 'error')
   online(
     'bundle',
     'engineWire',
@@ -255,6 +275,7 @@ function detail(which) {
         Entry: s.entry,
         Project: s.project,
         Watcher: 'esbuild',
+        TypeScript: s.types?.status ?? 'Starting',
         Process: 'CLI · ' + s.pid,
       },
       'events',
@@ -265,7 +286,7 @@ function detail(which) {
         Output: 'main.js',
         Size: bytes(s.bytes),
         Build: s.revision,
-        SourceMap: 'Inline',
+        SourceMap: 'Local',
         Destination: 'Local bot · main',
       },
       'events',
@@ -347,6 +368,7 @@ async function refresh() {
     if (!res.ok) throw Error('Unavailable')
     state = await res.json()
     connected = true
+    stopped = false
   } catch {
     connected = false
     put('status', 'Disconnected')
@@ -359,9 +381,13 @@ async function command(name) {
   try {
     const res = await fetch('/control/' + name, {
       method: 'POST',
-      headers: { 'X-TScreeps': '1' },
+      headers: { 'X-TScreeps': '1', 'X-TScreeps-Session': state.id },
     })
     if (!res.ok) throw Error('Command refused')
+    if (name === 'stop') {
+      stopped = true
+      $('frame')?.remove()
+    }
   } catch {
     put('status', 'Unavailable')
   } finally {
@@ -371,15 +397,32 @@ async function command(name) {
 }
 $('play').onclick = () => command(state.running ? 'pause' : 'run')
 $('speed').onchange = (e) => command(e.target.value)
-$('reset').onclick = () => $('confirm').showModal()
-$('discard').onclick = () => {
-  $('confirm').close()
-  command('reset')
+function confirmAction(action) {
+  const stop = action === 'stop'
+  put(
+    'confirmTitle',
+    stop ? 'Shut down the local server?' : 'Reset this world?',
+  )
+  put(
+    'confirmMessage',
+    (stop
+      ? 'This stops the dashboard and XXScreeps. Run pnpm dev to start again.'
+      : 'This starts a fresh world with your latest code.') +
+      ' The current world and Memory will be lost. Your TypeScript files stay in place.',
+  )
+  put('discard', stop ? 'Shut down' : 'Reset world')
+  $('discard').onclick = () => {
+    $('confirm').close()
+    command(action)
+  }
+  $('confirm').showModal()
 }
+$('reset').onclick = () => confirmAction('reset')
+$('shutdown').onclick = () => confirmAction('stop')
 for (const b of document.querySelectorAll('[data-command]'))
   b.onclick = () => command(b.dataset.command)
 async function poll() {
   await refresh()
-  setTimeout(poll, document.hidden ? 1500 : 350)
+  setTimeout(poll, stopped ? 3500 : document.hidden ? 1500 : 350)
 }
 poll()

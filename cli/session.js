@@ -1,5 +1,6 @@
 import path from 'node:path'
-import { watch } from './build.js'
+import { watch, mapError } from './build.js'
+import { watchTypes } from './typecheck.js'
 import { World, room } from './world.js'
 import { cache, ensureEngine, version } from './setup.js'
 
@@ -7,6 +8,7 @@ import { cache, ensureEngine, version } from './setup.js'
 export class Session {
   #world
   #watcher
+  #checker
   #desired
   #loaded
   #busy = false
@@ -60,6 +62,14 @@ export class Session {
 
   async start() {
     this.log('CLI', 'Dashboard listening on 127.0.0.1:' + this.state.port)
+    this.#checker = watchTypes(this.entry, (types) => {
+      this.state.types = types
+      if (types.status === 'error' || types.status === 'unavailable') {
+        console.warn(types.message)
+        this.log('TypeScript', types.message.split('\n')[0])
+      } else if (types.status === 'ok')
+        this.log('TypeScript', 'Type check passed')
+    })
     this.#watcher = await watch(this.entry, (build) => {
       const s = this.state
       if (build.error) {
@@ -68,9 +78,12 @@ export class Session {
         this.log('Build', 'Build failed. Fix the file and save again.')
         return
       }
-      if (this.#desired?.code === build.code && !s.buildError) return
+      if (this.#desired?.code === build.code && !s.buildError) {
+        this.#desired.map = build.map
+        return
+      }
       s.buildError = null
-      this.#desired = { code: build.code, revision: ++s.revision }
+      this.#desired = { ...build, revision: ++s.revision }
       s.bytes = Buffer.byteLength(build.code)
       this.log(
         'Build',
@@ -186,6 +199,7 @@ export class Session {
       s.samples = s.samples.slice(-60)
     }
     for (const row of logs) {
+      if (row.error) row.text = mapError(row.text, this.#loaded?.map)
       s.console.push({ tick, ...row })
       if (row.error) {
         s.error = row.text
@@ -288,6 +302,10 @@ export class Session {
     const world = this.#world
     this.#world = null
     this.state.ready = false
-    await Promise.all([this.#watcher?.dispose(), world?.close()])
+    await Promise.all([
+      this.#checker?.terminate(),
+      this.#watcher?.dispose(),
+      world?.close(),
+    ])
   }
 }

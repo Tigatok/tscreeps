@@ -1,5 +1,6 @@
 import * as esbuild from 'esbuild'
 import path from 'node:path'
+import { SourceMap } from 'node:module'
 import { statSync } from 'node:fs'
 
 export function entryFile(entry = 'src/main.ts') {
@@ -25,13 +26,49 @@ function options(entry) {
   }
 }
 
+// Retain each source map alongside the corresponding bundle in the CLI.
+// Never send TypeScript sources or a large base64 comment to the game.
+function bundle(files) {
+  const mapFile = files.find((f) => f.path.endsWith('.map'))
+  const payload = JSON.parse(mapFile.text)
+  payload.sources = payload.sources.map((file) =>
+    path
+      .relative(process.cwd(), path.resolve(path.dirname(mapFile.path), file))
+      .replaceAll('\\', '/'),
+  )
+  return {
+    code: files.find((f) => f.path.endsWith('.js')).text,
+    map: new SourceMap(payload),
+  }
+}
+
+export function mapError(text, map) {
+  if (!map) return text
+  return text.replace(
+    /^(\s*at (?:[^\n(]*\()?)(?:main(?:\.js)?):(\d+):(\d+)(?=\)?\s*$)/gm,
+    (raw, prefix, line, column) => {
+      const entry = map.findEntry(Number(line) - 1, Number(column) - 1)
+      if (!entry.originalSource) return raw
+      return (
+        prefix +
+        entry.originalSource +
+        ':' +
+        (entry.originalLine + 1) +
+        ':' +
+        (entry.originalColumn + 1)
+      )
+    },
+  )
+}
+
 export async function build(entry, write = false) {
   const result = await esbuild.build({
     ...options(entry),
     write,
-    sourcemap: write ? false : 'inline',
+    sourcemap: write ? false : 'external',
+    sourcesContent: false,
   })
-  return result.outputFiles?.[0].text
+  if (!write) return bundle(result.outputFiles)
 }
 
 export async function watch(entry, onBuild) {
@@ -39,7 +76,8 @@ export async function watch(entry, onBuild) {
   const ctx = await esbuild.context({
     ...options(entry),
     write: false,
-    sourcemap: 'inline',
+    sourcemap: 'external',
+    sourcesContent: false,
     plugins: [
       {
         name: 'local',
@@ -52,7 +90,7 @@ export async function watch(entry, onBuild) {
               })
               onBuild({ error: errors.join('\n').trim() })
             } else {
-              onBuild({ code: result.outputFiles[0].text })
+              onBuild(bundle(result.outputFiles))
             }
             first.resolve()
           })

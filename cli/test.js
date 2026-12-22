@@ -1,4 +1,4 @@
-import { build } from './build.js'
+import { build, mapError } from './build.js'
 import { ensureEngine, version } from './setup.js'
 import { World } from './world.js'
 
@@ -8,15 +8,15 @@ export async function testBot(entry, ticks, json) {
   const report = (s) => {
     if (!json) console.error(s)
   }
-  const code = await build(entry)
+  const { code, map } = await build(entry)
   const world = new World()
   const abort = new AbortController()
   const stop = () => {
     abort.abort()
     void world.close()
   }
-  process.once('SIGINT', stop)
-  process.once('SIGTERM', stop)
+  process.on('SIGINT', stop)
+  process.on('SIGTERM', stop)
   try {
     await ensureEngine(report, abort.signal)
     let frame = await world.start(code, 0, report)
@@ -24,6 +24,7 @@ export async function testBot(entry, ticks, json) {
       if (count !== 1) frame = await world.tick()
       const { tick, logs, memory } = frame
       if (tick !== count - 1) throw Error('Unexpected engine tick ' + tick)
+      for (const row of logs) if (row.error) row.text = mapError(row.text, map)
       const error = logs.find((row) => row.error)?.text
       if (!json) for (const row of logs) console.log('[' + tick + ']', row.text)
       if (error || count === ticks) {

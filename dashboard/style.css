@@ -159,6 +159,39 @@ nav a:hover {
   color: var(--mint);
   border-bottom-color: var(--mint);
 }
+.sessionTools {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+#shutdown {
+  background: transparent;
+  border-color: var(--line);
+  height: 32px;
+  padding: 0;
+  width: 32px;
+  color: var(--muted);
+}
+#shutdown:hover {
+  color: #ffa698;
+  border-color: #8f4c49;
+}
+#diagnostics {
+  margin: 0 0 16px;
+  padding: 13px 16px;
+  border-radius: 9px;
+  background: #28241a;
+  border: 1px solid #705830;
+  color: #ffdb91;
+  font-size: 13px;
+}
+#diagnosticText {
+  margin-top: 5px;
+  max-height: 132px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
 .host {
   justify-self: end;
   color: #a8b3c1;

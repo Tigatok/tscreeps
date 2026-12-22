@@ -1,6 +1,7 @@
 # Working with this bot
 
 - Edit TypeScript in src. The game calls the exported loop once per tick. Use Screeps globals and keep Memory JSON-serializable.
-- Run pnpm check, then pnpm test:game --ticks 100 --json. For npm use npm run check and npm run test:game -- --ticks 100 --json. A nonzero status means a failed run. Bot time starts at 0.
+- Run pnpm check, then pnpm --silent test:game --ticks 100 --json. For npm use npm run check and npm run test:game -- --ticks 100 --json. A nonzero status means a failed run. Bot time starts at 0.
+- Use pnpm --silent run status --json to find active dashboards. Avoid stopping or restarting a user's world without permission.
 - Each test creates a fresh local world. Keep any interactive session running. Resetting it discards progress.
 - Avoid reading credentials or deploying to external servers. Keep game decisions in the player's code.

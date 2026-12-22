@@ -7,14 +7,19 @@ import { create } from './cli/create.js'
 import { build, entryFile } from './cli/build.js'
 import { testBot } from './cli/test.js'
 import { serve } from './cli/server.js'
+import { manage } from './cli/control.js'
 
 const help = `TScreeps · local TypeScript tools for Screeps World
 
-  tscreeps create <directory> [--pm npm|pnpm] [--no-install] [--agents]
+  tscreeps create <directory> [--pm npm|pnpm] [--no-install] [--agents] [--local]
   tscreeps dev [--entry src/main.ts] [--port 43140] [--game-port 43141] [--no-open]
   tscreeps test [--entry src/main.ts] [--ticks 100] [--json]
   tscreeps build [--entry src/main.ts]
   tscreeps doctor [--json]
+  tscreeps status|stop|restart [--port 43140] [--json]
+
+Stop and restart discard the world and Memory. Restart keeps the dashboard open.
+Use --local to bundle a copy of this CLI instead of installing it from npm.
 
 A directory name alone also creates a bot. Dev and test use isolated local worlds.
 The first run prepares XXScreeps with Node 24 and npm. No Steam account required.`
@@ -35,6 +40,7 @@ async function main() {
       help: { ...flag, short: 'h' },
       version: { ...flag, short: 'v' },
       agents: flag,
+      local: flag,
       'no-install': flag,
       'no-open': flag,
       json: flag,
@@ -48,6 +54,14 @@ async function main() {
   const [cmd, dir] = positionals
   if (v.version) return console.log(pkg.version)
   if (v.help || cmd === 'help' || !cmd) return console.log(help)
+  if (['status', 'stop', 'restart'].includes(cmd)) {
+    if (dir) throw Error('Choose a running dashboard with --port.')
+    return manage(cmd, v.port === undefined ? undefined : port(v.port), v.json)
+  }
+  if (cmd === 'deploy')
+    throw Error(
+      'Use dev to run locally or build to generate dist/main.js. Remote deployment is not available.',
+    )
   if (
     cmd === 'create' ||
     cmd === 'init' ||
@@ -59,7 +73,12 @@ async function main() {
     const pm =
       v.pm ||
       (process.env.npm_config_user_agent?.startsWith('pnpm/') ? 'pnpm' : 'npm')
-    return create(target, { pm, install: !v['no-install'], agents: v.agents })
+    return create(target, {
+      pm,
+      install: !v['no-install'],
+      agents: v.agents,
+      local: v.local,
+    })
   }
   if (dir) throw Error('Use --entry to choose a bot file.')
   if (cmd === 'doctor') {

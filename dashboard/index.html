@@ -33,9 +33,19 @@
           >
           <a href="#room" id="roomLink"><i data-icon="room"></i>Room</a>
         </nav>
-        <span class="host"
-          ><i data-icon="computer"></i><span id="host">Localhost</span></span
-        >
+        <div class="sessionTools">
+          <span class="host"
+            ><i data-icon="computer"></i><span id="host">Localhost</span></span
+          >
+          <button
+            id="shutdown"
+            title="Shut down server"
+            aria-label="Shut down server"
+            disabled
+          >
+            <i data-icon="power"></i>
+          </button>
+        </div>
       </div>
     </header>
     <main>
@@ -67,6 +77,10 @@
         </div>
       </div>
       <pre id="warning" role="alert" hidden></pre>
+      <section id="diagnostics" aria-live="polite" hidden>
+        <strong id="diagnosticTitle"></strong>
+        <pre id="diagnosticText"></pre>
+      </section>
       <section class="system panel" id="overview">
         <div class="panelTop">
           <h2><i data-icon="topology"></i>System map</h2>
@@ -294,8 +308,8 @@
       <button id="inspect" class="primary"></button>
     </dialog>
     <dialog id="confirm">
-      <h2>Reset this world?</h2>
-      <p>
+      <h2 id="confirmTitle">Reset this world?</h2>
+      <p id="confirmMessage">
         This discards your local room, Memory and tick history. Your TypeScript
         files stay as they are.
       </p>
