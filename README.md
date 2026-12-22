@@ -2,20 +2,20 @@
 
 Write a TypeScript bot for [Screeps World](https://screeps.com/), run it on your own machine and see each tick in a browser. One command starts the code watcher, a local XXScreeps game server and a dashboard. No Docker, Steam account or game credentials required.
 
-[!IMPORTANT]
-**This project has evolved into TScreeps.**
-
-Version 1.0 introduces a local-first development environment
-for Screeps, including a CLI, integrated game server,
-browser dashboard, hot reloading and automated testing.
-
-Looking for the original lightweight TypeScript starter
-with MMO and private server deployment support?
-
-- [Original starter (0.x)](https://github.com/Tigatok/create-screeps-ts-starter/tree/legacy/0.x)
-- [Last original release (v0.2.6)](https://github.com/Tigatok/create-screeps-ts-starter/tree/starter-v0.2.6)
-
-Existing projects can continue using the original starter.
+> [!IMPORTANT]
+> **This project has evolved into TScreeps.**
+>
+> Version 1.0 introduces a local-first development environment
+> for Screeps, including a CLI, integrated game server,
+> browser dashboard, hot reloading and automated testing.
+>
+> Looking for the original lightweight TypeScript starter
+> with MMO and private server deployment support?
+>
+> - [Original starter (0.x)](https://github.com/Tigatok/create-screeps-ts-starter/tree/legacy/0.x)
+> - [Last original release (v0.2.6)](https://github.com/Tigatok/create-screeps-ts-starter/tree/starter-v0.2.6)
+>
+> Existing projects can continue using the original starter.
 
 ## Start a bot
 
