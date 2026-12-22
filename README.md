@@ -2,14 +2,27 @@
 
 Write a TypeScript bot for [Screeps World](https://screeps.com/), run it on your own machine and see each tick in a browser. One command starts the code watcher, a local XXScreeps game server and a dashboard. No Docker, Steam account or game credentials required.
 
-Looking for the old template with MMO, PTR and private server uploads? See [the original starter v0.2.6](https://github.com/Tigatok/create-screeps-ts-starter/tree/starter-v0.2.6). Existing projects and the published `@tigatok/create-screeps-ts-starter` package still use that workflow.
+[!IMPORTANT]
+**This project has evolved into TScreeps.**
+
+Version 1.0 introduces a local-first development environment
+for Screeps, including a CLI, integrated game server,
+browser dashboard, hot reloading and automated testing.
+
+Looking for the original lightweight TypeScript starter
+with MMO and private server deployment support?
+
+- [Original starter (0.x)](https://github.com/Tigatok/create-screeps-ts-starter/tree/legacy/0.x)
+- [Last original release (v0.2.6)](https://github.com/Tigatok/create-screeps-ts-starter/tree/starter-v0.2.6)
+
+Existing projects can continue using the original starter.
 
 ## Start a bot
 
 Use **Node.js 24** with npm 11 and pnpm 10. If you use nvm, run `nvm install 24` first.
 
 ```sh
-pnpm dlx github:Tigatok/create-screeps-ts-starter#next/tscreeps my-bot
+pnpm dlx github:Tigatok/create-screeps-ts-starter#main my-bot
 cd my-bot
 pnpm dev
 ```
@@ -28,7 +41,7 @@ The [dashboard](http://127.0.0.1:43140/) opens while the game starts. The first 
 ## Try the demo or work on the CLI
 
 ```sh
-git clone -b next/tscreeps https://github.com/Tigatok/create-screeps-ts-starter.git
+git clone https://github.com/Tigatok/create-screeps-ts-starter.git
 cd create-screeps-ts-starter
 pnpm install
 pnpm dev
@@ -40,27 +53,27 @@ From this checkout, `node index.js create ../my-bot --pm pnpm` generates a separ
 
 Select any block on the dashboard's system map to inspect it. Both HTTP listeners bind to the loopback interface on your computer.
 
-| Component | What it does |
-| --- | --- |
-| Bot source → esbuild | Watches your entry file and imports. Sends a bundled `main.js` with an inline source map to the local bot between ticks. |
-| Dashboard at [127.0.0.1:43140](http://127.0.0.1:43140/) | The CLI process serves the page, schedules ticks and exposes a read-only JSON snapshot at `GET /state`. |
-| [XXScreeps](https://github.com/laverdet/xxscreeps) 0.2.1 at [127.0.0.1:43141](http://127.0.0.1:43141/room/W1N1) | A Node.js child process runs the engine, the isolated bot sandbox and the local game API. |
-| [Community browser client](https://github.com/bastianh/screeps-client) | Opens in guest mode through `xxscreeps-mod-client` 0.3.16. A small local [backend mod](runtime/visuals/backend.js) shows the bot's RoomVisual drawings to guests in this world. |
-| World storage | Each run gets its own temporary folder under `.tscreeps/`. Normal shutdown removes it. The dashboard shows up to 32,768 characters of Memory. |
+| Component                                                                                                       | What it does                                                                                                                                                                    |
+| --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bot source → esbuild                                                                                            | Watches your entry file and imports. Sends a bundled `main.js` with an inline source map to the local bot between ticks.                                                        |
+| Dashboard at [127.0.0.1:43140](http://127.0.0.1:43140/)                                                         | The CLI process serves the page, schedules ticks and exposes a read-only JSON snapshot at `GET /state`.                                                                         |
+| [XXScreeps](https://github.com/laverdet/xxscreeps) 0.2.1 at [127.0.0.1:43141](http://127.0.0.1:43141/room/W1N1) | A Node.js child process runs the engine, the isolated bot sandbox and the local game API.                                                                                       |
+| [Community browser client](https://github.com/bastianh/screeps-client)                                          | Opens in guest mode through `xxscreeps-mod-client` 0.3.16. A small local [backend mod](runtime/visuals/backend.js) shows the bot's RoomVisual drawings to guests in this world. |
+| World storage                                                                                                   | Each run gets its own temporary folder under `.tscreeps/`. Normal shutdown removes it. The dashboard shows up to 32,768 characters of Memory.                                   |
 
 The dashboard shows the last completed bot tick, starting at `Game.time === 0`. The room client shows the world after that tick, typically one higher. The chart measures time spent advancing a tick, including communication with the engine. It excludes the wait between ticks and does not represent MMO CPU usage.
 
 ## Useful commands
 
-| Run from the project | Result |
-| --- | --- |
-| `pnpm doctor` | Check the entry file, engine Node executable and local runtime cache. An empty cache before the first run is normal. |
-| `pnpm dev --no-open --port 4400 --game-port 4401` | Start without opening a browser or use different ports for a second project. |
-| `pnpm dev --entry ../my-bot/src/main.ts` | Try an existing bot without installing TScreeps into it. |
-| `pnpm check` | Type-check and bundle the project's TypeScript. Hot reload only bundles. |
-| `pnpm build` | Write a CommonJS bundle to `dist/main.js`. |
-| `pnpm test:game --ticks 100` | Run an independent world for up to 100 ticks and print bot logs. |
-| `pnpm --silent test:game --ticks 100 --json` | Emit one JSON result with success, tick count, last tick, any error and final Memory as a string. A failed run exits nonzero. |
+| Run from the project                              | Result                                                                                                                        |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm doctor`                                     | Check the entry file, engine Node executable and local runtime cache. An empty cache before the first run is normal.          |
+| `pnpm dev --no-open --port 4400 --game-port 4401` | Start without opening a browser or use different ports for a second project.                                                  |
+| `pnpm dev --entry ../my-bot/src/main.ts`          | Try an existing bot without installing TScreeps into it.                                                                      |
+| `pnpm check`                                      | Type-check and bundle the project's TypeScript. Hot reload only bundles.                                                      |
+| `pnpm build`                                      | Write a CommonJS bundle to `dist/main.js`.                                                                                    |
+| `pnpm test:game --ticks 100`                      | Run an independent world for up to 100 ticks and print bot logs.                                                              |
+| `pnpm --silent test:game --ticks 100 --json`      | Emit one JSON result with success, tick count, last tick, any error and final Memory as a string. A failed run exits nonzero. |
 
 Pass `--entry` to dev, test or build. Tests support 1 to 10,000 ticks and stop on the first bot error. You can leave the interactive world running while testing. With npm, use `npm run test:game -- --ticks 100`.
 
