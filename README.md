@@ -4,16 +4,19 @@ Write a TypeScript bot for [Screeps World](https://screeps.com/), run it on your
 
 Looking for the old template with MMO, PTR and private server uploads? See [the original starter v0.2.6](https://github.com/Tigatok/create-screeps-ts-starter/tree/starter-v0.2.6). Existing projects and the published `@tigatok/create-screeps-ts-starter` package still use that workflow.
 
-## Try it locally
+## Start a bot
 
 Use **Node.js 24** with npm 11 and pnpm 10. If you use nvm, run `nvm install 24` first.
 
 ```sh
-git clone -b next/tscreeps https://github.com/Tigatok/create-screeps-ts-starter.git
-cd create-screeps-ts-starter
-pnpm install
+pnpm dlx github:Tigatok/create-screeps-ts-starter#next/tscreeps my-bot
+cd my-bot
 pnpm dev
 ```
+
+Choose an empty directory. The generator installs dependencies and saves the CLI in `tscreeps-cli.tgz`. Keep the archive in your project so teammates can install it too. The command above uses this GitHub branch while TScreeps is in preview. There is no npm release yet.
+
+Add `--agents` to the first command for a short [AGENTS.md](bot/AGENTS.md) with local test commands, or `--no-install` to skip installation. If pnpm warns that it skipped esbuild's build script, try `pnpm check`. Platforms with the matching prebuilt binary can build without enabling scripts.
 
 The [dashboard](http://127.0.0.1:43140/) opens while the game starts. The first run downloads the engine and browser client, then prepares the native sandbox. Python 3 and a C++ toolchain may be needed if a prebuilt binary is unavailable. Subsequent runs reuse the runtime in `.tscreeps/`.
 
@@ -22,19 +25,16 @@ The [dashboard](http://127.0.0.1:43140/) opens while the game starts. The first 
 3. **Pause**, then **Step** or advance **+10**. The **Console** tab shows bot output. **Memory** shows the bot's saved data. A build failure or bot error pauses the world. Fix the code, save and press **Run**.
 4. **Reset world** starts over with your latest code. Ctrl+C stops the session. Both discard the world and Memory. Your source files stay in place.
 
-## Start a separate bot
-
-From this checkout, run
+## Try the demo or work on the CLI
 
 ```sh
-node index.js create ../my-bot --pm pnpm
-cd ../my-bot
+git clone -b next/tscreeps https://github.com/Tigatok/create-screeps-ts-starter.git
+cd create-screeps-ts-starter
+pnpm install
 pnpm dev
 ```
 
-Choose an empty directory. The generator installs dependencies and includes a copy of this CLI in `tscreeps-cli.tgz`. Keep the archive in your bot project so teammates can install it too. TScreeps is still a preview and has no npm release yet.
-
-Use `--agents` to include a short [AGENTS.md](bot/AGENTS.md) with local test commands, or `--no-install` to skip dependency installation. For npm, use `--pm npm` and `npm run dev`. The CLI runs as `pnpm exec tscreeps` in generated projects or `node index.js` in this checkout.
+From this checkout, `node index.js create ../my-bot --pm pnpm` generates a separate project. For npm, use `--pm npm` and `npm run dev`. Run `node index.js --help` here or `pnpm exec tscreeps --help` in a generated project for all options.
 
 ## Where everything runs
 
