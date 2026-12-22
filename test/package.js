@@ -9,11 +9,15 @@ import path from 'node:path'
 import test from 'node:test'
 import { command, pkg, root } from '../cli/setup.js'
 
+// The first game run may compile isolated-vm from source on a cold Windows
+// runner. Keep the shorter timeout for scaffolding, builds and version checks.
+const nativeTimeout = process.platform === 'win32' ? 420000 : 90000
+
 // Exercise pnpm's scoped create resolution with the actual tarball, even for
 // unreleased versions. Only this package comes from the loopback registry.
 test(
   'pnpm create installs a versioned CLI in a standalone bot',
-  { timeout: 180000 },
+  { timeout: 90000 + nativeTimeout },
   async (t) => {
     const dir = await mkdtemp(path.join(tmpdir(), 'tscreeps-release-'))
     t.after(() => rm(dir, { force: true, recursive: true, maxRetries: 3 }))
@@ -65,7 +69,7 @@ test(
       command('pnpm', args, {
         cwd,
         shell,
-        timeout: 90000,
+        timeout: args.includes('test:game') ? nativeTimeout : 90000,
         env: {
           ...process.env,
           npm_config_userconfig: userconfig,
