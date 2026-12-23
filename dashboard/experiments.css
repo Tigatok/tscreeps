@@ -1,27 +1,21 @@
-.bar,
-.workspace {
-  width: min(1430px, 94vw);
-  margin: auto;
-}
-.workspace {
-  display: grid;
-  grid-template-columns: 210px minmax(0, 1fr);
-  gap: 30px;
-}
-main {
-  width: 100%;
-  min-width: 0;
+#library {
+  position: fixed;
+  inset: calc(var(--bar) - 2px) max(var(--edge), 5vw) auto auto;
+  width: min(330px, 94vw);
   margin: 0;
+  padding: 16px;
+  border-radius: 11px;
+  color: var(--text);
+  background: #161c24;
+  border: 1px solid #384554;
+  box-shadow: 0 14px 42px #0009;
+  max-height: calc(100dvh - var(--bar) - 12px);
+  overflow: auto;
 }
-aside {
-  padding: 30px 18px 0 0;
-  border-right: 1px solid var(--line);
-  min-height: calc(100vh - 66px);
-}
-aside section {
-  margin-bottom: 22px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--line);
+#library section + section {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
 .railHead,
 .actions,
@@ -44,15 +38,15 @@ aside section {
   color: var(--muted);
 }
 #newWorld {
-  width: 28px;
-  padding: 0;
   height: 28px;
-  font-size: 19px;
-  font-weight: 400;
+  padding: 0 9px;
+  font-size: 12px;
+  color: var(--mint);
 }
 #worldList,
 #versionList {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 5px;
   color: var(--muted);
   font-size: 12px;
@@ -132,37 +126,6 @@ aside small {
   width: 100%;
   margin-top: 14px;
 }
-#settings {
-  background: none;
-  border: none;
-  color: #bfcbdb;
-  padding: 0;
-}
-#settings:hover {
-  color: var(--mint);
-}
-.heading {
-  margin-bottom: 6px;
-  flex-wrap: wrap;
-}
-h1 {
-  overflow-wrap: anywhere;
-  min-width: 0;
-  white-space: normal;
-}
-.heading .row {
-  min-width: 0;
-}
-#context {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font: 12px/1.5 var(--mono);
-  margin-bottom: 21px;
-  color: #9eafc1;
-}
-#closeWorld {
-  padding: 0 10px;
-}
 #closeWorld:hover {
   color: #ffb4aa;
   border-color: #915952;
@@ -184,6 +147,21 @@ h1 {
 }
 #setupTitle {
   overflow-wrap: anywhere;
+}
+#setup.quickReset {
+  width: min(94vw, 470px);
+}
+#placement {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+  color: var(--mint);
+  font: 12px var(--mono);
+}
+.quickReset .actions {
+  justify-content: flex-end;
 }
 #setup p {
   margin: 8px 0 18px;
@@ -366,75 +344,6 @@ dialog #notice {
   margin-top: 12px;
   color: #ffbfb8;
 }
-@media (max-width: 1180px) {
-  .workspace {
-    grid-template-columns: 1fr;
-    gap: 0;
-  }
-  aside {
-    min-height: 0;
-    display: flex;
-    gap: 22px;
-    align-items: flex-start;
-    padding: 14px 0;
-    border-right: none;
-    border-bottom: 1px solid var(--line);
-    min-width: 0;
-    flex-wrap: wrap;
-  }
-  aside section {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    flex-wrap: wrap;
-    border: 0;
-    padding: 0;
-    margin: 0;
-  }
-  #worldList,
-  #versionList {
-    display: flex;
-    gap: 5px;
-    flex-wrap: wrap;
-  }
-  aside section,
-  #worldList,
-  #versionList {
-    max-width: 100%;
-  }
-  #versionList button,
-  #worldList button {
-    width: auto;
-    max-width: 180px;
-  }
-  .railHead,
-  #saveVersion {
-    margin: 0;
-    width: auto;
-  }
-  #settings {
-    margin-left: auto;
-  }
-  main {
-    padding-top: 20px;
-  }
-}
-@media (max-width: 900px) {
-  .controls {
-    flex-wrap: wrap;
-    gap: 5px;
-  }
-  aside {
-    gap: 8px;
-  }
-  #versionList:empty {
-    display: none;
-  }
-  .heading {
-    align-items: start;
-    flex-direction: column;
-  }
-}
 @media (max-width: 660px) {
   #setup {
     padding: 16px;
@@ -455,18 +364,6 @@ dialog #notice {
   #setup .fields {
     gap: 8px;
   }
-  #versionList {
-    font-size: 0;
-  }
-  #versionList button {
-    font-size: 12px;
-  }
-  .heading {
-    margin-bottom: 9px;
-  }
-  #context {
-    font-size: 11px;
-  }
   #empty {
     padding: 26px 15px;
   }
@@ -482,17 +379,4 @@ dialog #notice {
 }
 #sector button[aria-pressed='true'] canvas {
   opacity: 0.26;
-}
-@media (max-width: 600px) {
-  .controls {
-    justify-content: flex-start;
-  }
-  #settings {
-    margin-left: 0;
-  }
-  #worldList,
-  #versionList {
-    max-height: 145px;
-    overflow: auto;
-  }
 }

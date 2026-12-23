@@ -154,7 +154,7 @@ async function runProbe(action, expr) {
     $('lines').scrollTop = 0
   } else if (action === 'pin') {
     viewTick = null
-    select('watches')
+    showPanel('watches')
   }
   inputState()
 }
@@ -321,9 +321,8 @@ $('watchTick').onchange = (e) => {
 }
 $('follow').onclick = () => seek(null)
 $('inspectPause').onclick = () => {
-  select('watches')
+  showPanel('watches')
   seek(state.pausedBy.tick)
-  $('tabs').scrollIntoView({ block: 'nearest' })
 }
 function debuggerPanel(force) {
   const s = state
@@ -346,10 +345,7 @@ function debuggerPanel(force) {
       'Paused after tick ' + tick + ' · ' + reason + (at ? ' · ' + at : ''),
     )
   }
-  $('feed').dataset.active = active
-  $('watchPanel').hidden = active !== 'watches'
-  $('lines').hidden = active === 'watches'
-  $('repl').hidden = active !== 'console'
-  if (active === 'console') inputState()
-  if (active === 'watches') timeline(force)
+  if (!isRoom()) return
+  if (!expandedPanel || expandedPanel === 'console') inputState()
+  if (!expandedPanel || expandedPanel === 'watches') timeline(force)
 }

@@ -69,6 +69,7 @@ export async function serve({
     ['/debug.js', ['debug.js', 'text/javascript']],
     ['/debug.css', ['debug.css', 'text/css']],
     ['/app.js', ['app.js', 'text/javascript']],
+    ['/shortcuts.js', ['../runtime/visuals/shortcuts.js', 'text/javascript']],
     ['/experiments.js', ['experiments.js', 'text/javascript']],
     ['/experiments.css', ['experiments.css', 'text/css']],
   ])

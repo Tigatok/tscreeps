@@ -1,5 +1,9 @@
 const $ = (id) => document.getElementById(id)
 const icons = {
+  layers: 'M12 3 2 8l10 5 10-5zM2 12l10 5 10-5M2 16l10 5 10-5',
+  expand: 'M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6',
+  restore: 'M10 4v6H4m10-6v6h6M4 14h6v6m4 0v-6h6',
+  copy: 'M8 8h12v13H8zM4 16H3V3h12v1',
   watch: 'M2 12Q12 -3 22 12Q12 27 2 12M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
   bookmark: 'M6 3h12v18l-6-4-6 4z',
   settings: 'M3 7h5m4 0h9M3 17h10m4 0h4M8 4h4v6H8zM13 14h4v6h-4z',
@@ -52,7 +56,7 @@ for (let k = 1; k < 10; k++) {
 }
 
 let state,
-  active = 'events',
+  expandedPanel,
   busy = false,
   roomGeneration = -1,
   connected = false
@@ -61,86 +65,153 @@ const put = (id, value) => {
 }
 const bytes = (n) => (n > 1023 ? (n / 1024).toFixed(1) + ' KB' : n + ' B')
 const url = () => 'http://127.0.0.1:' + state.gamePort + '/room/' + state.room
-const isRoom = () => location.hash === '#room'
+const isRoom = () => location.hash !== '#overview'
 function view() {
   if (!state?.worldId) return
   const room = isRoom()
-  $('overview').hidden = room
-  $('game').hidden = !room
-  put('title', room ? 'Room ' + (state?.room ?? '') : state.name)
+  $('desk').classList.toggle('overviewMode', !room)
+  for (const id of ['overview', 'stats']) $(id).hidden = room
+  for (const id of ['game', 'console', 'memory', 'watches'])
+    $(id).hidden = !room
+  put('title', state.name)
+  $('title').title = state.name
+  put('roomName', state.room)
   for (const key of ['overview', 'room']) {
     if ((key === 'room') === room)
       $(key + 'Link').setAttribute('aria-current', 'page')
     else $(key + 'Link').removeAttribute('aria-current')
   }
-  if (!state) return
   const session = state.worldId + '-' + state.generation
-  if ((!state.ready || roomGeneration !== session) && $('frame'))
-    $('frame').remove()
+  if (!state.ready || roomGeneration !== session) {
+    $('frame')?.remove()
+    $('gameSlot').classList.remove('showProperties')
+    put('properties', 'Properties')
+  }
   if (room && connected && state.api && !$('frame')) {
     const frame = document.createElement('iframe')
     frame.id = 'frame'
     frame.title = 'Screeps client · ' + state.room
-    frame.src = url()
+    frame.referrerPolicy = 'origin'
+    frame.src = url() + '?tscreeps=1'
     $('gameSlot').append(frame)
     roomGeneration = session
   }
   $('gameLoading').hidden = !!$('frame')
 }
-window.addEventListener('hashchange', view)
-function select(tab) {
-  active = tab
-  for (const el of document.querySelectorAll('[data-tab]'))
-    el.setAttribute('aria-pressed', String(el.dataset.tab === tab))
-  feed(true)
+$('properties').onclick = () => {
+  const open = $('gameSlot').classList.toggle('showProperties')
+  put('properties', open ? 'Show room' : 'Properties')
 }
-for (const el of document.querySelectorAll('[data-tab]'))
-  el.onclick = () => select(el.dataset.tab)
-let lastFeed = ''
+window.addEventListener('hashchange', () => {
+  expandPanel(null)
+  view()
+  feed(true)
+})
+function expandPanel(id) {
+  const previous = expandedPanel
+  expandedPanel = id
+  $('desk').classList.toggle('expanded', !!id)
+  for (const button of document.querySelectorAll('.zoom')) {
+    const panel = button.closest('section')
+    const on = panel.id === id
+    panel.classList.toggle('maximized', on)
+    button.title = on
+      ? 'Restore layout (Esc)'
+      : 'Expand ' + panel.getAttribute('aria-label')
+    button.setAttribute('aria-label', button.title)
+    button.replaceChildren(icon(on ? 'restore' : 'expand'))
+  }
+  feed()
+  if (matchMedia('(max-width: 980px)').matches && (id || previous))
+    $(id || previous).scrollIntoView({ block: 'start' })
+}
+for (const button of document.querySelectorAll('.zoom')) {
+  button.onclick = () =>
+    expandPanel(expandedPanel ? null : button.closest('section').id)
+}
+function showPanel(id) {
+  if (!isRoom() && id !== 'events') location.hash = 'room'
+  if (expandedPanel && expandedPanel !== id) expandPanel(null)
+  view()
+  feed()
+  const panel = $(id)
+  panel.querySelector('.zoom').focus({ preventScroll: true })
+  panel.scrollIntoView({ block: 'nearest' })
+}
+
+let feedWorld, lastMemory
+const lastLogs = new Map()
 function feed(force = false) {
   if (!state?.worldId) return
+  const world = state.worldId + '/' + state.generation
+  if (world !== feedWorld) {
+    feedWorld = world
+    lastLogs.clear()
+    lastMemory = undefined
+    for (const id of ['lines', 'activity', 'memoryText']) {
+      $(id).replaceChildren()
+      $(id).scrollTop = 0
+    }
+  }
   debuggerPanel(force)
-  if (active === 'watches') return
-  const log = state[active],
-    key = active + JSON.stringify(log)
-  if (key === lastFeed && !force) return
-  lastFeed = key
-  const box = $('lines')
-  const follow = force || box.scrollTop < 10,
+  if (!expandedPanel || expandedPanel === 'events')
+    renderLog('activity', state.events)
+  if (!isRoom()) return
+  if (!expandedPanel || expandedPanel === 'console') {
+    put('consoleCount', state.console.length || '')
+    renderLog('lines', state.console)
+  }
+  if (!expandedPanel || expandedPanel === 'memory') {
+    put('memorySize', bytes(state.memoryBytes))
+    $('copyMemory').disabled = !!state.truncated
+    if (lastMemory === state.memory) return
+    lastMemory = state.memory
+    let text = state.memory
+    try {
+      text = JSON.stringify(JSON.parse(text), null, 2)
+    } catch {}
+    if (state.truncated) text += '…\n[Preview limited to 32,768 characters]'
+    put('memoryText', text)
+  }
+}
+$('copyMemory').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($('memoryText').textContent)
+    notify('Memory copied')
+  } catch {
+    notify('Clipboard unavailable. Select the Memory text to copy it.')
+  }
+}
+function renderLog(id, log) {
+  const box = $(id)
+  const key = JSON.stringify(log)
+  if (lastLogs.get(id) === key) return
+  lastLogs.set(id, key)
+  const follow = box.scrollTop < 10,
     prev = box.scrollHeight - box.scrollTop
   const expanded = openPaths(box)
   box.replaceChildren()
-  if (active === 'memory') {
-    const pre = document.createElement('pre')
-    try {
-      pre.textContent = JSON.stringify(JSON.parse(log), null, 2)
-    } catch {
-      pre.textContent = log
+  if (!log.length)
+    box.textContent =
+      id === 'lines' ? 'Waiting for bot output…' : 'Waiting for activity…'
+  for (const row of id === 'lines' ? [...log].reverse() : log) {
+    if (row.expr) {
+      box.append(consoleResult(row, expanded))
+      continue
     }
-    if (state.truncated)
-      pre.textContent += '…\n[Preview limited to 32,768 characters]'
-    box.append(pre)
-  } else {
-    if (!log.length) box.textContent = 'Waiting for bot output…'
-    for (const row of active === 'console' ? [...log].reverse() : log) {
-      if (row.expr) {
-        box.append(consoleResult(row, expanded))
-        continue
-      }
-      const div = document.createElement('div')
-      div.className = 'line'
-      const time = document.createElement('time'),
-        tag = document.createElement('span'),
-        msg = document.createElement('span')
-      time.textContent = row.at
-        ? new Date(row.at).toTimeString().slice(0, 8)
-        : '#' + row.tick
-      tag.textContent = row.component ?? (row.error ? 'Error' : 'Bot')
-      tag.className = 'tag ' + tag.textContent
-      msg.textContent = row.text
-      div.append(time, tag, msg)
-      box.append(div)
-    }
+    const div = document.createElement('div')
+    div.className = 'line'
+    const time = document.createElement('time'),
+      tag = document.createElement('span'),
+      msg = document.createElement('span')
+    time.textContent = row.at
+      ? new Date(row.at).toTimeString().slice(0, 8)
+      : '#' + row.tick
+    tag.textContent = row.component ?? (row.error ? 'Error' : 'Bot')
+    tag.className = 'tag ' + tag.textContent
+    msg.textContent = row.text
+    div.append(time, tag, msg)
+    box.append(div)
   }
   box.scrollTop = follow ? 0 : box.scrollHeight - prev
 }
@@ -149,7 +220,7 @@ function chart(s) {
   const avg = values.reduce((a, b) => a + b, 0) / values.length
   put('tick', s.tick?.toLocaleString('en-US') ?? '—')
   put('sampleCount', values.length ? 'Last ' + values.length + ' ticks' : '')
-  put('roomTick', s.tick === null ? '' : '· Bot tick ' + s.tick)
+  put('currentTick', s.tick?.toLocaleString('en-US') ?? '—')
   for (const [id, n] of [
     ['average', avg],
     ['duration', values.at(-1)],
@@ -263,8 +334,8 @@ function render() {
     put('session', 'New code loaded · next tick refreshes the sandbox')
   const disabled = !connected || !s.ready || busy || !!s.buildError
   const label = run ? 'Pause' : 'Run'
-  if ($('play').textContent.trim() !== label)
-    $('play').replaceChildren(icon(run ? 'pause' : 'play'), label)
+  if ($('playLabel').textContent.trim() !== label)
+    $('playLabel').replaceChildren(icon(run ? 'pause' : 'play'), label)
   for (const b of document.querySelectorAll('[data-command],#play,#speed'))
     b.disabled = disabled
   $('reset').disabled = !connected || s.resetting || busy
@@ -295,6 +366,9 @@ function detail(which) {
         Entry: s.entry,
         Project: s.project,
         Watcher: s.baseline ? 'Off' : 'esbuild',
+        ...(s.types?.message
+          ? { Diagnostic: s.types.message.split('\n')[0] }
+          : {}),
         TypeScript: s.baseline ? 'Snapshot' : (s.types?.status ?? 'Starting'),
         Process: 'CLI · ' + s.pid,
       },
@@ -308,6 +382,10 @@ function detail(which) {
         Build: s.revision,
         SourceMap: 'Local',
         Destination: 'Local bot · main',
+        Latest:
+          s.buildError ||
+          s.events.find((row) => row.component === 'Build')?.text ||
+          'Waiting',
       },
       'events',
     ],
@@ -319,7 +397,13 @@ function detail(which) {
         Server: '127.0.0.1:' + s.gamePort,
         Room: s.room,
         World: 'Disposable',
-        State: s.stage,
+        State: $('status').textContent,
+        'Bot tick': s.tick ?? '—',
+        Latest:
+          s.error ||
+          s.pausedBy?.reason ||
+          s.console.at(-1)?.text ||
+          'No bot output yet',
       },
       'console',
     ],
@@ -339,7 +423,12 @@ function detail(which) {
         Backend: 'Local files',
         Runtime: s.runtime,
         World: s.folder ?? 'Preparing',
-        Memory: 'Preview up to 32,768 characters',
+        Memory:
+          bytes(s.memoryBytes) + (s.truncated ? ' · preview truncated' : ''),
+        History:
+          s.historyStart == null
+            ? 'Waiting'
+            : 'Ticks ' + s.historyStart + '–' + s.tick,
       },
       'memory',
     ],
@@ -367,9 +456,9 @@ function detail(which) {
   $('inspect').onclick = () => {
     $('details').close()
     if (tab === 'room') location.hash = 'room'
+    else if (tab === 'events') expandPanel(tab)
     else {
-      select(tab)
-      $('tabs').scrollIntoView({ block: 'nearest' })
+      showPanel(tab)
     }
   }
   $('details').showModal()
@@ -398,7 +487,8 @@ async function refresh() {
       // that was opened for a different world.
       for (const dialog of document.querySelectorAll('dialog[open]'))
         dialog.close()
-      lastFeed = ''
+      $('library').hidePopover()
+      expandPanel(null)
     }
     state = result
     selectedWorld = state.worldId
@@ -415,6 +505,10 @@ async function command(name, body) {
   if (busy || !connected) return false
   busy = true
   render()
+  if (['reset', 'close', 'stop'].includes(name)) {
+    $('frame')?.remove()
+    $('gameLoading').hidden = false
+  }
   try {
     const headers = { 'X-TScreeps': '1', 'X-TScreeps-Session': state.id }
     if (state.worldId) headers['X-TScreeps-World'] = state.worldId
@@ -443,6 +537,31 @@ async function command(name, body) {
 }
 $('play').onclick = () =>
   command(state.running || state.target != null ? 'pause' : 'run')
+function simulationShortcut(action) {
+  if (
+    !state?.worldId ||
+    $('library').matches(':popover-open') ||
+    document.querySelector('dialog[open]')
+  )
+    return
+  if (action === 'restore') {
+    if (expandedPanel) expandPanel(null)
+    else if (document.activeElement === $('expression')) $('expression').blur()
+  } else if (action === 'toggle') $('play').click()
+  else if (action === 'step' || action === 'ten')
+    document.querySelector('[data-command="' + action + '"]').click()
+}
+window.addEventListener('message', (event) => {
+  const frame = $('frame')
+  if (
+    !frame ||
+    frame.contentWindow !== event.source ||
+    document.activeElement !== frame ||
+    event.origin !== new URL(frame.src).origin
+  )
+    return
+  simulationShortcut(event.data?.tscreepsShortcut)
+})
 $('speed').onchange = (e) => command(e.target.value)
 function confirmAction(action) {
   const stop = action === 'stop'

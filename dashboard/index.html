@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="/debug.css" />
     <link rel="icon" href="data:," />
     <script src="/app.js" defer></script>
+    <script src="/shortcuts.js" defer></script>
     <script src="/debug.js" defer></script>
     <script src="/experiments.js" defer></script>
   </head>
@@ -32,15 +33,29 @@
           ><span id="project"></span>
         </div>
         <nav aria-label="Views">
-          <a href="#overview" aria-current="page" id="overviewLink"
+          <a href="#room" id="roomLink" aria-current="page"
+            ><i data-icon="room"></i>Room</a
+          >
+          <a href="#overview" id="overviewLink"
             ><i data-icon="map"></i>Overview</a
           >
-          <a href="#room" id="roomLink"><i data-icon="room"></i>Room</a>
         </nav>
         <div class="sessionTools">
           <span class="host"
             ><i data-icon="computer"></i><span id="host">Localhost</span></span
           >
+          <button
+            id="worlds"
+            popovertarget="library"
+            title="Worlds and baselines"
+            disabled
+          >
+            <i data-icon="layers"></i><span>Worlds</span
+            ><span id="worldCount">0</span><i data-icon="down"></i>
+          </button>
+          <button id="settings" title="Settings" aria-label="Settings" disabled>
+            <i data-icon="settings"></i>
+          </button>
           <button
             id="shutdown"
             title="Shut down server"
@@ -50,85 +65,103 @@
             <i data-icon="power"></i>
           </button>
         </div>
+        <aside id="library" popover aria-label="Worlds and baselines">
+          <section>
+            <div class="railHead">
+              <h2>Worlds</h2>
+              <button
+                id="newWorld"
+                aria-label="New world"
+                title="New world"
+                disabled
+              >
+                + New world
+              </button>
+            </div>
+            <div id="worldList"></div>
+          </section>
+          <section>
+            <div class="railHead"><h2>Baselines</h2></div>
+            <div id="versionList"></div>
+            <button id="saveVersion" disabled>
+              <i data-icon="bookmark"></i>Save as baseline
+            </button>
+          </section>
+        </aside>
       </div>
     </header>
-    <div class="workspace">
-      <aside aria-label="Experiments">
-        <section>
-          <div class="railHead">
-            <h2>Worlds</h2>
-            <button
-              id="newWorld"
-              aria-label="New world"
-              title="New world"
-              disabled
-            >
-              +
-            </button>
-          </div>
-          <div id="worldList"></div>
-        </section>
-        <section>
-          <div class="railHead"><h2>Baselines</h2></div>
-          <div id="versionList"></div>
-          <button id="saveVersion" disabled>
-            <i data-icon="bookmark"></i>Save as baseline
-          </button>
-        </section>
-        <button id="settings" disabled>
-          <i data-icon="settings"></i>Settings
-        </button>
-      </aside>
-      <main>
-        <section class="panel" id="empty" hidden>
-          <h1 id="emptyTitle">Preparing local runtime</h1>
-          <p id="emptyHint" role="status"></p>
-          <button class="primary" id="emptyStart" hidden>New world</button>
-        </section>
-        <div id="workbench">
-          <div class="heading">
+    <main>
+      <section class="panel" id="empty" hidden>
+        <h1 id="emptyTitle">Preparing local runtime</h1>
+        <p id="emptyHint" role="status"></p>
+        <button class="primary" id="emptyStart" hidden>New world</button>
+      </section>
+      <div id="workbench" hidden>
+        <div class="heading">
+          <div class="worldInfo">
             <div class="row">
               <h1 id="title">Local world</h1>
               <span id="status" class="badge" role="status">Connecting</span>
             </div>
-            <div class="controls">
-              <button id="play" class="primary" disabled>
-                <i data-icon="pause"></i>Pause
-              </button>
-              <button data-command="step" disabled title="Advance one tick">
-                <i data-icon="step"></i>Step
-              </button>
-              <button data-command="ten" disabled title="Advance ten ticks">
-                +10
-              </button>
-              <button
-                id="until"
-                disabled
-                title="Advance to a specific bot tick"
-              >
-                Run to tick
-              </button>
-              <label class="speed"
-                ><select id="speed" disabled aria-label="Simulation speed">
-                  <option value="1x">1×</option>
-                  <option value="2x">2×</option>
-                  <option value="4x">4×</option></select
-                ><i data-icon="down"></i
-              ></label>
-              <button id="reset" disabled>
-                <i data-icon="reset"></i>Reset world
-              </button>
-              <button
-                id="closeWorld"
-                disabled
-                aria-label="Stop world"
-                title="Stop this world"
-              >
-                <i data-icon="square"></i>
-              </button>
-            </div>
+            <div id="context"></div>
           </div>
-          <div id="context"></div>
+          <div class="controls" role="group" aria-label="Simulation controls">
+            <div class="current">Tick <strong id="currentTick">—</strong></div>
+            <button
+              id="play"
+              class="primary"
+              disabled
+              title="Run or pause (P)"
+              aria-keyshortcuts="P"
+            >
+              <span id="playLabel"><i data-icon="pause"></i>Pause</span
+              ><kbd aria-hidden="true">P</kbd>
+            </button>
+            <button
+              data-command="step"
+              disabled
+              title="Advance one tick (N)"
+              aria-keyshortcuts="N"
+            >
+              <i data-icon="step"></i>Step<kbd aria-hidden="true">N</kbd>
+            </button>
+            <button
+              data-command="ten"
+              disabled
+              title="Advance ten ticks (Shift + N)"
+              aria-keyshortcuts="Shift+N"
+            >
+              +10<kbd aria-hidden="true">⇧N</kbd>
+            </button>
+            <button id="until" disabled title="Advance to a specific bot tick">
+              Run to tick
+            </button>
+            <label class="speed"
+              ><select id="speed" disabled aria-label="Simulation speed">
+                <option value="1x">1×</option>
+                <option value="2x">2×</option>
+                <option value="4x">4×</option></select
+              ><i data-icon="down"></i
+            ></label>
+            <button
+              id="reset"
+              disabled
+              title="Reset world"
+              aria-label="Reset world"
+            >
+              <i data-icon="reset"></i>Reset world
+            </button>
+            <button
+              id="closeWorld"
+              disabled
+              aria-label="Stop world"
+              title="Stop this world"
+            >
+              <i data-icon="square"></i>
+            </button>
+          </div>
+        </div>
+        <div class="alerts">
           <div id="pauseBanner" role="status" hidden>
             <span id="pauseReason"></span
             ><button id="inspectPause">View watches</button>
@@ -138,7 +171,9 @@
             <strong id="diagnosticTitle"></strong>
             <pre id="diagnosticText"></pre>
           </section>
-          <section class="system panel" id="overview">
+        </div>
+        <div id="desk">
+          <section class="system panel" id="overview" hidden>
             <div class="panelTop">
               <h2><i data-icon="topology"></i>System map</h2>
               <span class="hint"
@@ -300,127 +335,206 @@
               >
             </div>
           </section>
-          <section id="game" class="panel" hidden>
+          <section id="game" class="panel" aria-label="Room">
             <div class="panelTop">
-              <h2>
-                <i data-icon="room"></i>Live room <span id="roomTick"></span>
-              </h2>
-              <a id="external" target="_blank" rel="noreferrer"
-                >Open separately <i data-icon="external"></i
-              ></a>
+              <h2><i data-icon="room"></i>Room <span id="roomName"></span></h2>
+              <button id="properties" aria-controls="gameSlot">
+                Properties
+              </button>
+              <a
+                id="external"
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Open room separately"
+                ><span>Open separately</span> <i data-icon="external"></i></a
+              ><button
+                class="zoom"
+                aria-label="Expand Room"
+                title="Expand Room"
+              >
+                <i data-icon="expand"></i>
+              </button>
             </div>
             <div id="gameSlot">
               <span id="gameLoading">Waiting for XXScreeps…</span>
             </div>
           </section>
-          <div class="bottom">
-            <section class="panel feed" id="feed">
-              <div id="tabs">
-                <button data-tab="events" aria-pressed="true">
-                  <i data-icon="activity"></i>Activity</button
-                ><button data-tab="console">
-                  <i data-icon="terminal"></i>Console</button
-                ><button data-tab="watches">
-                  <i data-icon="watch"></i>Watches
-                  <span id="watchCount" hidden></span></button
-                ><button data-tab="memory"><i data-icon="db"></i>Memory</button>
+          <section class="panel" id="console" aria-label="Console">
+            <div class="panelTop">
+              <h2>
+                <i data-icon="terminal"></i>Console<span
+                  class="meta"
+                  id="consoleCount"
+                ></span>
+              </h2>
+              <button
+                class="zoom"
+                aria-label="Expand Console"
+                title="Expand Console"
+              >
+                <i data-icon="expand"></i>
+              </button>
+            </div>
+            <div
+              id="lines"
+              class="log"
+              tabindex="0"
+              aria-label="Console output"
+            ></div>
+            <form id="repl" autocomplete="off">
+              <div class="replRow">
+                <span aria-hidden="true">›</span>
+                <input
+                  id="expression"
+                  placeholder="Game.spawns.Spawn1"
+                  maxlength="1024"
+                  aria-label="JavaScript expression"
+                  spellcheck="false"
+                  autocapitalize="off"
+                />
+                <button
+                  type="button"
+                  id="pin"
+                  title="Evaluate on each future tick"
+                >
+                  Pin
+                </button>
+                <button class="primary" id="evaluate">Evaluate</button>
               </div>
-              <div id="lines"></div>
-              <form id="repl" hidden autocomplete="off">
-                <div class="replRow">
-                  <span aria-hidden="true">›</span>
+              <div id="replHint"></div>
+            </form>
+          </section>
+          <section class="panel" id="memory" aria-label="Memory">
+            <div class="panelTop">
+              <h2>
+                <i data-icon="db"></i>Memory<span
+                  class="meta"
+                  id="memorySize"
+                ></span>
+              </h2>
+              <button id="copyMemory" title="Copy Memory">
+                <i data-icon="copy"></i>Copy</button
+              ><button
+                class="zoom"
+                aria-label="Expand Memory"
+                title="Expand Memory"
+              >
+                <i data-icon="expand"></i>
+              </button>
+            </div>
+            <pre
+              id="memoryText"
+              class="log"
+              tabindex="0"
+              aria-label="Bot Memory"
+            ></pre>
+          </section>
+          <section id="watches" class="panel" aria-label="Watches">
+            <div class="panelTop">
+              <h2>
+                <i data-icon="watch"></i>Watches<span
+                  id="watchCount"
+                  hidden
+                ></span>
+              </h2>
+              <div id="timeline">
+                <button id="prevTick" aria-label="Previous captured tick">
+                  ‹
+                </button>
+                <label
+                  >Tick
                   <input
-                    id="expression"
-                    placeholder="Game.spawns.Spawn1"
-                    maxlength="1024"
-                    aria-label="JavaScript expression"
-                    spellcheck="false"
-                    autocapitalize="off"
-                  />
-                  <button
-                    type="button"
-                    id="pin"
-                    title="Evaluate on each future tick"
-                  >
-                    Pin
-                  </button>
-                  <button class="primary" id="evaluate">Evaluate</button>
-                </div>
-                <div id="replHint"></div>
-              </form>
-              <div id="watchPanel" hidden>
-                <div id="timeline">
-                  <button id="prevTick" aria-label="Previous captured tick">
-                    ‹
-                  </button>
-                  <label
-                    >Tick
-                    <input
-                      type="number"
-                      id="watchTick"
-                      aria-label="Inspect tick"
-                      min="0"
-                  /></label>
-                  <button id="nextTick" aria-label="Next captured tick">
-                    ›
-                  </button>
-                  <input
-                    type="range"
-                    id="scrub"
-                    aria-label="Watch history"
+                    type="number"
+                    id="watchTick"
+                    aria-label="Inspect tick"
                     min="0"
-                    max="0"
-                  />
-                  <button id="follow">Latest</button>
-                </div>
+                /></label>
+                <button id="nextTick" aria-label="Next captured tick">›</button>
+                <input
+                  type="range"
+                  id="scrub"
+                  aria-label="Watch history"
+                  min="0"
+                  max="0"
+                />
+                <button id="follow">Latest</button>
+              </div>
+              <button
+                class="zoom"
+                aria-label="Expand Watches"
+                title="Expand Watches"
+              >
+                <i data-icon="expand"></i>
+              </button>
+            </div>
+            <div id="watchPanel">
+              <div class="watchSummary">
                 <div id="watchInfo"></div>
                 <div id="pins" hidden></div>
-                <div id="watched"></div>
               </div>
-            </section>
-            <section class="panel stats">
-              <div class="panelTop">
-                <h2><i data-icon="pulse"></i>Tick performance</h2>
-                <small id="sampleCount"></small>
-              </div>
-              <div class="metrics">
-                <div><small>Bot tick</small><strong id="tick">—</strong></div>
-                <div>
-                  <small>Last tick</small><strong id="duration">—</strong>
-                </div>
-                <div><small>Average</small><strong id="average">—</strong></div>
-              </div>
-              <svg
-                viewBox="0 0 360 82"
-                id="chart"
-                preserveAspectRatio="none"
-                aria-label="Recent tick durations"
+              <div id="watched" tabindex="0" aria-label="Captured values"></div>
+            </div>
+          </section>
+          <section class="panel" id="events" aria-label="Activity">
+            <div class="panelTop">
+              <h2><i data-icon="activity"></i>Activity</h2>
+              <button
+                class="zoom"
+                aria-label="Expand Activity"
+                title="Expand Activity"
               >
-                <defs>
-                  <linearGradient id="fade" x2="0" y2="1">
-                    <stop stop-color="#5ee5bb" stop-opacity=".31" />
-                    <stop offset="1" stop-color="#5ee5bb" stop-opacity="0" />
-                  </linearGradient>
-                </defs>
-                <path
-                  stroke="#303942"
-                  stroke-dasharray="3 5"
-                  d="M0 12H360M0 42H360M0 72H360"
-                />
-                <path id="fill" fill="url(#fade)" />
-                <path
-                  id="trace"
-                  fill="none"
-                  stroke="#66dfb6"
-                  stroke-width="1.8"
-                  stroke-linejoin="round"
-                />
-              </svg>
-            </section>
-          </div>
+                <i data-icon="expand"></i>
+              </button>
+            </div>
+            <div
+              class="log"
+              id="activity"
+              tabindex="0"
+              aria-label="Activity log"
+            ></div>
+          </section>
+          <section class="panel stats" id="stats" hidden>
+            <div class="panelTop">
+              <h2><i data-icon="pulse"></i>Tick performance</h2>
+              <small id="sampleCount"></small>
+            </div>
+            <div class="metrics">
+              <div><small>Bot tick</small><strong id="tick">—</strong></div>
+              <div>
+                <small>Last tick</small><strong id="duration">—</strong>
+              </div>
+              <div><small>Average</small><strong id="average">—</strong></div>
+            </div>
+            <svg
+              viewBox="0 0 360 82"
+              id="chart"
+              preserveAspectRatio="none"
+              aria-label="Recent tick durations"
+            >
+              <defs>
+                <linearGradient id="fade" x2="0" y2="1">
+                  <stop stop-color="#5ee5bb" stop-opacity=".31" />
+                  <stop offset="1" stop-color="#5ee5bb" stop-opacity="0" />
+                </linearGradient>
+              </defs>
+              <path
+                stroke="#303942"
+                stroke-dasharray="3 5"
+                d="M0 12H360M0 42H360M0 72H360"
+              />
+              <path id="fill" fill="url(#fade)" />
+              <path
+                id="trace"
+                fill="none"
+                stroke="#66dfb6"
+                stroke-width="1.8"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </section>
         </div>
-      </main>
-    </div>
+      </div>
+    </main>
     <div id="notice" role="status" hidden></div>
     <dialog id="setup" aria-labelledby="setupTitle">
       <form id="setupForm">
@@ -440,7 +554,13 @@
               placeholder="Development"
           /></label>
         </div>
-        <div class="picker">
+        <div id="placement" hidden>
+          <span id="resetLocation"></span>
+          <button type="button" id="changeLocation" aria-controls="picker">
+            Change placement
+          </button>
+        </div>
+        <div class="picker" id="picker">
           <section>
             <div class="mapHead">
               <label
@@ -503,6 +623,9 @@
           0</label
         >
         <div class="actions">
+          <button type="button" id="cancelReset" data-dismiss hidden>
+            Cancel
+          </button>
           <button type="button" id="restore">Use W1N1</button
           ><button class="primary" id="submitSetup">Start world</button>
         </div>

@@ -164,14 +164,15 @@ test('a real dashboard can pause, step, reload, recover and reset an isolated wo
   assert.equal(invalid.revision, initial.revision)
   await writeFile(extra, 'interface Memory {n?: number}')
   await until((s) => s.types?.status === 'ok')
-  assert.equal(
-    (
-      await fetch(
-        'http://127.0.0.1:' + initial.gamePort + '/room/' + initial.room,
-      )
-    ).status,
-    200,
-  )
+  const roomURL =
+    'http://127.0.0.1:' + initial.gamePort + '/room/' + initial.room
+  const room = await fetch(roomURL)
+  assert.equal(room.status, 200)
+  const shortcuts = await (await fetch(origin + '/shortcuts.js')).text()
+  assert.match(shortcuts, /tscreepsShortcut/)
+  assert.ok(!(await room.text()).includes(shortcuts))
+  const embedded = await fetch(roomURL + '?tscreeps=1')
+  assert.ok((await embedded.text()).includes(shortcuts))
   assert.equal((await send('pause', localhost)).status, 204)
   await wait(120)
   const paused = await state()

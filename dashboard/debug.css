@@ -6,8 +6,8 @@
   border: 1px solid #665130;
   background: #28241b;
   border-radius: 9px;
-  margin: 0 0 16px;
-  padding: 10px 16px;
+  margin: 0;
+  padding: 6px 12px;
   color: #ffdc8f;
   font: 12px/1.55 var(--mono);
   overflow-wrap: anywhere;
@@ -16,14 +16,6 @@
   height: 30px;
   background: #392f21;
   border-color: #665130;
-}
-#tabs {
-  gap: 17px;
-  padding: 0 17px;
-  flex: none;
-}
-#tabs button {
-  gap: 6px;
 }
 #watchCount {
   display: inline-block;
@@ -34,29 +26,10 @@
   border-radius: 5px;
   font-size: 11px;
 }
-#feed {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-#feed:is([data-active='console'], [data-active='watches']) {
-  height: 428px;
-}
-.bottom:has(#feed:is([data-active='console'], [data-active='watches'])) .stats {
-  height: 428px;
-}
-.bottom:has(#feed:is([data-active='console'], [data-active='watches'])) #chart {
-  height: 240px;
-}
-#lines {
-  height: auto;
-  flex: 1;
-  min-height: 0;
-}
 #repl {
   border-top: 1px solid var(--line);
   background: #111720;
-  padding: 11px 16px;
+  padding: 9px 12px;
   flex: none;
 }
 .replRow {
@@ -81,7 +54,7 @@
 }
 #replHint,
 #watchInfo {
-  font: 12px/1.4 system-ui;
+  font: 11px/1.4 system-ui;
   color: #a2afc0;
   overflow-wrap: anywhere;
 }
@@ -90,7 +63,7 @@
 }
 .evaluation {
   display: grid;
-  grid-template-columns: 65px minmax(0, 1fr);
+  grid-template-columns: 6ch minmax(0, 1fr);
   gap: 3px 10px;
   padding: 7px 0 10px;
   border-bottom: 1px solid #252d37;
@@ -167,10 +140,19 @@
   flex: 1;
 }
 #timeline {
-  padding: 14px 17px 7px;
+  flex: 1;
+  max-width: 540px;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 7px;
+}
+#timeline button,
+#scrub {
+  height: 25px;
+  font-size: 11px;
+  border-radius: 5px;
+  padding: 0 7px;
 }
 #timeline label {
   display: flex;
@@ -180,8 +162,8 @@
   color: #bfc9d7;
 }
 #watchTick {
-  width: 76px;
-  height: 31px;
+  width: 67px;
+  height: 25px;
   font-size: 12px;
   padding: 0 5px;
 }
@@ -199,19 +181,26 @@
 #follow {
   color: var(--mint);
 }
+.watchSummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 14px;
+}
 #watchInfo {
-  padding: 0 17px 12px;
+  max-height: 45px;
+  overflow: auto;
 }
 #pins {
   display: flex;
   gap: 6px;
   overflow: auto;
-  padding: 0 17px 10px;
-  flex-shrink: 0;
+  max-width: 50%;
 }
 #pins button {
   font: 11px var(--mono);
-  height: 25px;
+  height: 22px;
   flex: none;
   color: var(--mint);
   display: block;
@@ -227,7 +216,7 @@
   overflow: auto;
   min-height: 0;
   flex: 1;
-  padding: 0 17px 15px;
+  padding: 0 14px 8px;
   font: 12px/1.6 var(--mono);
   overflow-wrap: anywhere;
   scrollbar-width: thin;
@@ -235,12 +224,11 @@
 .watchRow {
   display: grid;
   gap: 12px;
-  grid-template-columns: minmax(78px, 1fr) minmax(100px, 1.65fr) minmax(
-      59px,
-      0.54fr
-    ) minmax(50px, 0.55fr) 65px;
+  grid-template-columns:
+    minmax(78px, 1fr) minmax(100px, 1.65fr) minmax(59px, 0.54fr)
+    minmax(50px, 0.55fr) 65px;
   align-items: baseline;
-  padding: 9px 0;
+  padding: 5px 0;
   border-top: 1px solid #242c36;
 }
 .watchName {
@@ -251,6 +239,7 @@
   color: var(--mint);
 }
 .watchLabels {
+  white-space: nowrap;
   letter-spacing: 0.55px;
   font: 550 10px/1.4 system-ui;
   color: #92a1b5;
@@ -277,7 +266,7 @@
   gap: 6px;
   font: 13px/1.5 system-ui;
   color: var(--muted);
-  padding: 13px 0;
+  padding: 7px 0;
 }
 .watchEmpty strong {
   color: var(--text);
@@ -286,82 +275,48 @@
   font: 12px var(--mono);
   color: var(--mint);
 }
-@media (max-width: 1080px) {
+
+@media (max-height: 780px) {
+  #repl {
+    padding-block: 7px;
+  }
+  #replHint {
+    margin-top: 4px;
+  }
+  .watchSummary {
+    padding-block: 4px;
+  }
   .watchRow {
-    grid-template-columns: minmax(65px, 1fr) minmax(90px, 1.6fr) 59px 50px;
-  }
-  .watchRow > :last-child {
-    display: none;
-  }
-  #tabs {
-    gap: 13px;
-    padding: 0 12px;
-  }
-  #tabs i {
-    display: none;
+    padding: 3px 0;
   }
 }
-@media (max-width: 760px) {
-  .bottom:has(#feed:is([data-active='console'], [data-active='watches']))
-    .stats {
-    height: 225px;
-  }
-  .bottom:has(#feed:is([data-active='console'], [data-active='watches']))
-    #chart {
-    height: 91px;
-  }
-  #pauseBanner {
+@media (max-width: 670px) {
+  #watches .panelTop {
     flex-wrap: wrap;
-  }
-}
-@media (max-width: 550px) {
-  #repl,
-  #timeline,
-  #watchInfo,
-  #pins,
-  #watched {
-    padding-left: 10px;
-    padding-right: 10px;
-  }
-  #tabs {
-    gap: 6px;
-    justify-content: space-between;
-    overflow: auto;
-  }
-  #tabs button {
-    font-size: 12px;
-    gap: 3px;
+    height: auto;
+    padding-block: 5px;
+    gap: 4px;
   }
   #timeline {
+    order: 3;
+    flex-basis: 100%;
+    max-width: none;
     gap: 5px;
-    flex-wrap: wrap;
   }
   #timeline button,
   #repl button {
-    padding: 0 7px;
+    padding-inline: 7px;
   }
-  #expression {
-    font-size: 12px;
-  }
-  .replRow {
-    gap: 5px;
-    flex-wrap: wrap;
-  }
-  .replRow > span {
-    display: none;
-  }
-  #expression {
-    min-width: 110px;
-  }
-  .evaluation {
-    grid-template-columns: 43px minmax(0, 1fr);
-    gap: 4px;
+  #repl,
+  .watchSummary,
+  #watched {
+    padding-inline: 10px;
   }
   .watchRow {
-    grid-template-columns: minmax(57px, 1fr) minmax(88px, 1.9fr) 56px;
+    grid-template-columns: minmax(60px, 1fr) minmax(84px, 1.6fr) 62px 52px;
     gap: 6px;
   }
-  .watchRow > :nth-child(3) {
+  .watchRow > :last-child {
     display: none;
   }
   .property {
@@ -370,7 +325,27 @@
     gap: 5px;
     flex-wrap: wrap;
   }
+  #expression {
+    font-size: 12px;
+  }
+  .replRow {
+    gap: 5px;
+  }
+  .replRow > span {
+    display: none;
+  }
   #scrub {
-    min-width: 30px;
+    min-width: 28px;
+  }
+  #pauseBanner {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 385px) {
+  .watchRow {
+    grid-template-columns: minmax(57px, 1fr) minmax(88px, 1.9fr) 52px;
+  }
+  .watchRow > :nth-child(3) {
+    display: none;
   }
 }

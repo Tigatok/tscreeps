@@ -24,6 +24,8 @@ function item(name, hint, action) {
 }
 function roster(s) {
   const enabled = connected && s.prepared && !busy
+  put('worldCount', s.worlds.length)
+  $('worlds').disabled = !s.prepared
   $('newWorld').disabled = $('settings').disabled = !enabled || s.firstRun
   $('saveVersion').disabled =
     !enabled || !s.ready || !s.revision || !!s.baseline || !!s.buildError
@@ -67,6 +69,7 @@ function roster(s) {
       ...s.worlds.map((w) => {
         const b = item(w.name, '', async () => {
           if (busy || !connected) return
+          $('library').hidePopover()
           selectedWorld = w.id
           await refresh()
         })
@@ -118,6 +121,7 @@ function roster(s) {
       ')' +
       (s.target != null ? '   /   Running to tick ' + s.target : ''),
   )
+  $('context').title = $('context').textContent
   $('source').querySelector('strong').textContent = version
     ? 'Frozen build'
     : 'Bot source'
@@ -127,6 +131,7 @@ function roster(s) {
 }
 
 function ask(mode) {
+  $('library').hidePopover()
   const save = mode === 'save'
   const field = $('inputValue')
   put('inputTitle', save ? 'Save as baseline' : 'Run to tick')
@@ -156,7 +161,7 @@ function ask(mode) {
       )
     ) {
       $('inputDialog').close()
-      if (save) notify('Baseline saved. Select it to start a new world.')
+      if (save) notify('Baseline saved. Open Worlds to launch it.')
     }
   }
   $('inputDialog').showModal()
@@ -284,6 +289,7 @@ function changeVersion() {
 }
 $('version').onchange = changeVersion
 async function openSetup(mode, id) {
+  $('library').hidePopover()
   if (busy || !connected || !state.prepared) return
   if (!rooms) {
     try {
@@ -326,6 +332,14 @@ async function openSetup(mode, id) {
   put('setupTitle', title)
   put('setupHint', hint)
   put('submitSetup', submit)
+  $('setup').classList.toggle('quickReset', reset)
+  $('placement').hidden = $('cancelReset').hidden = !reset
+  $('picker').hidden = $('restore').hidden = reset
+  if (reset)
+    put(
+      'resetLocation',
+      state.room + ' · Spawn (' + state.spawn.x + ', ' + state.spawn.y + ')',
+    )
   $('exitSetup').hidden = first
   $('newFields').hidden = !creating
   $('pauseOption').hidden = !creating && !reset
@@ -389,5 +403,11 @@ $('settings').onclick = () => openSetup('settings')
 $('saveVersion').onclick = () => ask('save')
 $('until').onclick = () => ask('until')
 $('reset').onclick = () => openSetup('reset')
+$('changeLocation').onclick = () => {
+  $('setup').classList.remove('quickReset')
+  $('placement').hidden = $('cancelReset').hidden = true
+  $('picker').hidden = $('restore').hidden = false
+  $('roomChoice').focus()
+}
 $('closeWorld').onclick = () => confirmAction('close')
 poll()

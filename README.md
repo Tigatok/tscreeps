@@ -2,7 +2,7 @@
 
 Write a TypeScript bot for [Screeps World](https://screeps.com/), run it on your own machine and see each tick in a browser. One dashboard runs your live code and saved versions in independent XXScreeps worlds. No Docker, Steam account or game credentials required.
 
-![TScreeps with a development world and an independent frozen baseline paused at tick 25.](docs/screenshots/dashboard.jpg)
+![The Room dashboard with Spawn1 selected and Console, Memory, Watches and Activity visible together.](docs/screenshots/dashboard.jpg)
 
 > [!IMPORTANT]
 > **This project has evolved into TScreeps.**
@@ -58,13 +58,23 @@ Open **Settings** to change the defaults. Running worlds keep their current loca
 
 ## See your first edit in the room
 
-Open **Room** and click the ring around your spawn to inspect **Spawn1**. The starter bot draws the ring and tick label. Change `color` in [src/main.ts](src/main.ts) and save. The next tick refreshes the sandbox and the following tick runs your edit. The world and Memory survive the rebuild.
+The dashboard opens on **Room**. Click the ring around your spawn to inspect **Spawn1**. The starter bot draws the ring and tick label. Change `color` in [src/main.ts](src/main.ts) and save. The next tick refreshes the sandbox and the following tick runs your edit. The world and Memory survive the rebuild.
 
-![Room W1N1 paused at bot tick 64 with Spawn1 selected, its properties on the right and the bot's ring and tick label visible.](docs/screenshots/room.jpg)
+![Room W1N1 with Spawn1 selected, its properties on the right and the bot's ring and tick label visible.](docs/screenshots/room.jpg)
+
+On a desktop, **Console**, **Memory**, **Watches** and **Activity** stay visible alongside the room. Each panel scrolls independently. Use the expand button in a panel's upper right corner to give it the whole workspace. Press **Esc** to restore the layout. On narrow screens, the panels stack and **Properties** switches between the map and the room inspector.
 
 ### Debug one tick at a time
 
-Press **Pause**, then **Step** to advance one tick. The starter bot logs a message every ten ticks, so press **+10** and look for a new line in **Console**. Open **Memory** to see the updated `runs` counter.
+| Key | Action |
+| --- | --- |
+| **P** | Pause or resume the selected world |
+| **N** | Advance one tick and pause |
+| **Shift + N** | Advance ten ticks and pause |
+
+These shortcuts also work after clicking the embedded room. They stay inactive while typing or using a menu or dialog. Press **Esc** to leave the console input.
+
+Try **P**, then **Shift + N**. The starter bot logs every ten ticks. Look for a new line in **Console** and the updated `runs` counter in **Memory**.
 
 ### Try an expression in Console
 
@@ -91,7 +101,7 @@ Start a fresh world and choose **Run to tick** with a target above 20. The bot f
 
 Drag the timeline, enter a tick, or use the arrows to inspect earlier captures. **Latest** follows the live world again. Viewing history leaves the simulation alone. Numeric watches show the previous value, change and recent trend.
 
-![Watch history at tick 20 with local variables and a pinned Memory expression](docs/screenshots/watches.jpg)
+![Watch history showing local variables and a pinned Memory expression](docs/screenshots/watches.jpg)
 
 Each world retains up to 500 ticks or 4 MiB of watch history in the CLI, outside bot Memory. Large objects are previewed with depth and size limits. Resetting or closing a world clears its history, commands and pins. Saved baselines retain compiled probes. Standalone builds and headless tests supply no-op probes, so keep their arguments free of side effects.
 
@@ -101,11 +111,11 @@ Saving deploys your edit to the local game automatically. TypeScript checks run 
 
 ## Compare two builds
 
-1. In **Development**, click **Save as baseline** and give the current build a name.
+1. In **Development**, open **Worlds**, click **Save as baseline** and give the current build a name.
 2. Edit `src/main.ts` or any import. Only worlds using **Live source** receive the change.
-3. Click the saved name under **Baselines**. Check its room and tile, leave **Pause at tick 0** checked, and start the world.
-4. Click **+** next to **Worlds** and start **Live source** at the same position, also paused. You can instead reset Development if you are willing to discard its current Memory.
-5. In each world, choose **Run to tick** and enter the same future tick, such as 500. Switch worlds in the sidebar to inspect the room, console and Memory. Each runs at full speed until the target or an error.
+3. Open **Worlds** and click the saved name under **Baselines**. Check its room and tile, leave **Pause at tick 0** checked, and start the world.
+4. Choose **Worlds → New world** and start **Live source** at the same position, also paused. You can instead reset Development if you are willing to discard its current Memory.
+5. In each world, choose **Run to tick** and enter the same future tick, such as 500. Switch between them in **Worlds** to inspect the room, console and Memory. Each runs at full speed until the target, a conditional pause or an error.
 
 Each world has its own clock, game port, process and Memory. Tick 0 is the first completed bot tick. Matching the room, spawn and tick helps isolate code changes, though random behavior can still differ.
 
@@ -123,7 +133,7 @@ pnpm run restart
 pnpm run stop
 ```
 
-**Reset world** restarts the selected world with a fresh Memory. The square **Stop world** button closes only that world. The dashboard can stay open with zero worlds. `pnpm run restart` targets the oldest open world on that dashboard.
+**Reset world** asks you to confirm the current room and spawn. Check **Pause at tick 0** to inspect the first tick, or choose **Change placement** to reopen the room picker. Reset clears that world's Memory, console, pins and watch history. The square **Stop world** button closes only that world. The dashboard can stay open with zero worlds. `pnpm run restart` targets the oldest open world on that dashboard.
 
 **Ctrl+C**, `pnpm run stop` and the dashboard power button stop the dashboard and all of its worlds. Closing the browser leaves them running. Resetting or stopping a world discards its game state. Your source files, project preferences and baselines stay in place.
 
@@ -143,7 +153,9 @@ Older projects can use `pnpm exec tscreeps status`, `pnpm exec tscreeps restart`
 
 ## Where everything runs
 
-Select any block on the dashboard's system map to inspect it. All HTTP listeners bind to the loopback interface on your computer.
+Open **Overview** for the system map, activity log and tick performance chart. Select a block to inspect the current build, engine, room client or storage. All HTTP listeners bind to the loopback interface on your computer.
+
+![Overview with the system map, activity log and tick performance chart](docs/screenshots/overview.jpg)
 
 | Component                                                                                                       | What it does                                                                                                                                                                    |
 | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
