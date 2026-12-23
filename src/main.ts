@@ -6,6 +6,8 @@ export function loop() {
 
   const { x, y } = spawn.pos
   const color = '#77e3bd'
+  // Inspect these locals in Watches. Pause on a condition with debug.pauseIf(...).
+  debug.watch({ runs: Memory.runs, color, position: { x, y } })
   spawn.room.visual.circle(x, y, {
     radius: 1.5 + (Game.time % 6) / 8,
     fill: 'transparent',

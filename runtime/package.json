@@ -1,6 +1,7 @@
 {
   "name": "tscreeps-local-runtime",
   "private": true,
+  "type": "module",
   "dependencies": {
     "xxscreeps": "0.2.1",
     "xxscreeps-mod-client": "0.3.16"

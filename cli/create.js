@@ -22,6 +22,7 @@ export async function create(
   for (const f of [
     'src/main.ts',
     'src/globals.d.ts',
+    'src/debug.d.ts',
     '.nvmrc',
     'tsconfig.json',
   ])

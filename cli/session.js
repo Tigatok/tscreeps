@@ -1,12 +1,14 @@
 import path from 'node:path'
 import { watch, mapError } from './build.js'
 import { watchTypes } from './typecheck.js'
+import { WatchHistory, expression } from './debug.js'
 import { World } from './world.js'
 import { cache, version } from './setup.js'
 
 // All callers share one queue. Never apply builds concurrently with a tick.
 export class Session {
   #world
+  history = new WatchHistory()
   #watcher
   #checker
   #desired
@@ -134,6 +136,14 @@ export class Session {
     this.state.running = false
     this.state.remaining = 0
     this.state.target = null
+    if (this.state.pending) {
+      this.state.console.push({
+        tick: this.state.tick,
+        expr: this.state.pending,
+        failure: 'Cancelled before execution.',
+      })
+      this.state.pending = null
+    }
     clearTimeout(this.#timer)
   }
 
@@ -157,7 +167,14 @@ export class Session {
     const old = this.#world
     this.#world = null
     this.#loaded = null
+    this.history = new WatchHistory()
     Object.assign(s, {
+      pins: [],
+      commands: [],
+      pending: null,
+      pausedBy: null,
+      historyStart: null,
+      watchCount: 0,
       generation: s.generation + 1,
       resetting: true,
       ready: false,
@@ -224,7 +241,11 @@ export class Session {
     }
   }
 
-  #accept({ tick, memory, memoryBytes, truncated, logs }, elapsed) {
+  #accept(
+    { tick, memory, memoryBytes, truncated, logs, probes, results },
+    elapsed,
+    requests = [],
+  ) {
     const s = this.state
     if (tick !== (s.tick ?? -1) + 1)
       throw Error('World clock changed unexpectedly. Please reset.')
@@ -244,7 +265,40 @@ export class Session {
         this.log('Bot', 'Paused on error at tick ' + tick)
       }
     }
-    s.console = s.console.slice(-80)
+    const rows = (probes?.watches ?? []).map(([name, value]) => ({
+      name,
+      value,
+    }))
+    for (const [index, { expr, pin }] of requests.entries()) {
+      const result = results?.[index] ?? {
+        failure: 'The sandbox did not return a value.',
+      }
+      if (pin) rows.push({ name: expr, pin: true, ...result })
+      else s.console.push({ tick, expr, ...result })
+    }
+    if (probes?.pause) {
+      const { reason, at } = probes.pause
+      this.#pause()
+      s.pausedBy = { tick, reason, at: at && mapError(at, this.#loaded?.map) }
+      this.log('Bot', 'Paused at tick ' + tick + ' · ' + reason)
+    }
+    this.history.add({
+      tick,
+      revision: this.#loaded?.revision,
+      rows,
+      truncated: probes?.truncated,
+      pause: probes?.pause ? s.pausedBy : null,
+    })
+    s.historyStart = this.history.first
+    s.watchCount = rows.length
+    if (logs.length || requests.some((request) => !request.pin)) {
+      s.console = s.console.slice(-80)
+      while (
+        s.console.length > 1 &&
+        Buffer.byteLength(JSON.stringify(s.console)) > 256 * 1024
+      )
+        s.console.splice(0, Math.min(s.console.length - 1, 10))
+    }
   }
 
   #schedule(ms = 0) {
@@ -286,10 +340,17 @@ export class Session {
       } else {
         const then = performance.now()
         if (s.remaining) s.remaining--
-        const frame = await world.tick()
+        const requests = s.refreshing
+          ? []
+          : s.pins.map((expr) => ({ expr, pin: true }))
+        if (s.pending && !s.refreshing) {
+          requests.unshift({ expr: s.pending })
+          s.pending = null
+        }
+        const frame = await world.tick(requests.map((r) => r.expr))
         if (this.#world !== world) return
         const elapsed = performance.now() - then
-        this.#accept(frame, elapsed)
+        this.#accept(frame, elapsed, requests)
         s.refreshing = false
         if (s.running && this.#loaded === this.#desired)
           delay = Math.max(0, s.tickSpeed / s.speed - elapsed)
@@ -300,6 +361,46 @@ export class Session {
       this.#busy = false
       this.#schedule(delay)
     }
+  }
+
+  debug(command, body) {
+    const s = this.state
+    if (!s.ready || s.resetting || body.generation !== s.generation)
+      return false
+    const expr = expression(body.expr)
+    if (command === 'unpin') {
+      s.pins = s.pins.filter((item) => item !== expr)
+      return true
+    }
+    if (command === 'pin') {
+      if (!s.pins.includes(expr)) {
+        if (s.pins.length >= 8)
+          throw Error(
+            'Unpin an expression first. Each world supports eight pins.',
+          )
+        s.pins.push(expr)
+      }
+      return true
+    }
+    if (s.buildError || s.refreshing || this.#desired !== this.#loaded)
+      throw Error(
+        'Finish reloading the bot before evaluating. If paused, step once.',
+      )
+    if (s.pending)
+      throw Error('An expression is already queued for the next tick.')
+    // A stale browser must never silently advance a paused world.
+    if (!s.running && s.target == null && !s.remaining) {
+      if (body.step !== true) return false
+      s.remaining = 1
+      s.pausedBy = null
+      s.error = null
+    }
+    s.commands = [...s.commands.filter((item) => item !== expr), expr].slice(
+      -50,
+    )
+    s.pending = expr
+    this.#schedule()
+    return true
   }
 
   action(command, target) {
@@ -327,7 +428,10 @@ export class Session {
     } else if (['1x', '2x', '4x'].includes(command))
       s.speed = Number(command[0])
     else return false
-    if (command !== 'pause') s.error = null
+    if (['run', 'until', 'step', 'ten'].includes(command)) {
+      s.error = null
+      s.pausedBy = null
+    }
     this.log(
       'CLI',
       {

@@ -66,6 +66,8 @@ export async function serve({
   const assets = new Map([
     ['/', ['index.html', 'text/html']],
     ['/style.css', ['style.css', 'text/css']],
+    ['/debug.js', ['debug.js', 'text/javascript']],
+    ['/debug.css', ['debug.css', 'text/css']],
     ['/app.js', ['app.js', 'text/javascript']],
     ['/experiments.js', ['experiments.js', 'text/javascript']],
     ['/experiments.css', ['experiments.css', 'text/css']],
@@ -97,6 +99,19 @@ export async function serve({
           JSON.stringify(session.view(req.headers['x-tscreeps-world'])),
           'application/json',
         )
+      if (req.url.startsWith('/watches?')) {
+        if (req.headers['x-tscreeps-session'] !== session.info.id)
+          return end(409)
+        const query = new URLSearchParams(req.url.slice('/watches?'.length))
+        const frame = session.history(
+          req.headers['x-tscreeps-world'],
+          Number(query.get('generation')),
+          Number(query.get('tick')),
+        )
+        return frame
+          ? end(200, JSON.stringify(frame), 'application/json')
+          : end(404)
+      }
       if (req.url === '/atlas' && session.prepared)
         return end(200, JSON.stringify(atlas()), 'application/json')
       const asset = assets.get(req.url)
@@ -123,6 +138,11 @@ export async function serve({
       if (stopping || (id !== undefined && id !== session.info.id))
         return end(409)
       const command = req.url.slice('/control/'.length)
+      if (
+        ['eval', 'pin', 'unpin'].includes(command) &&
+        (!id || !req.headers['x-tscreeps-world'])
+      )
+        return end(409)
       if (command === 'stop') {
         res.setHeader('Connection', 'close')
         res.once('finish', () => server.closeAllConnections())

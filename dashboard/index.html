@@ -6,8 +6,10 @@
     <title>TScreeps · Local world</title>
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/experiments.css" />
+    <link rel="stylesheet" href="/debug.css" />
     <link rel="icon" href="data:," />
     <script src="/app.js" defer></script>
+    <script src="/debug.js" defer></script>
     <script src="/experiments.js" defer></script>
   </head>
   <body>
@@ -127,6 +129,10 @@
             </div>
           </div>
           <div id="context"></div>
+          <div id="pauseBanner" role="status" hidden>
+            <span id="pauseReason"></span
+            ><button id="inspectPause">View watches</button>
+          </div>
           <pre id="warning" role="alert" hidden></pre>
           <section id="diagnostics" aria-live="polite" hidden>
             <strong id="diagnosticTitle"></strong>
@@ -308,15 +314,69 @@
             </div>
           </section>
           <div class="bottom">
-            <section class="panel feed">
+            <section class="panel feed" id="feed">
               <div id="tabs">
                 <button data-tab="events" aria-pressed="true">
                   <i data-icon="activity"></i>Activity</button
                 ><button data-tab="console">
                   <i data-icon="terminal"></i>Console</button
+                ><button data-tab="watches">
+                  <i data-icon="watch"></i>Watches
+                  <span id="watchCount" hidden></span></button
                 ><button data-tab="memory"><i data-icon="db"></i>Memory</button>
               </div>
               <div id="lines"></div>
+              <form id="repl" hidden autocomplete="off">
+                <div class="replRow">
+                  <span aria-hidden="true">›</span>
+                  <input
+                    id="expression"
+                    placeholder="Game.spawns.Spawn1"
+                    maxlength="1024"
+                    aria-label="JavaScript expression"
+                    spellcheck="false"
+                    autocapitalize="off"
+                  />
+                  <button
+                    type="button"
+                    id="pin"
+                    title="Evaluate on each future tick"
+                  >
+                    Pin
+                  </button>
+                  <button class="primary" id="evaluate">Evaluate</button>
+                </div>
+                <div id="replHint"></div>
+              </form>
+              <div id="watchPanel" hidden>
+                <div id="timeline">
+                  <button id="prevTick" aria-label="Previous captured tick">
+                    ‹
+                  </button>
+                  <label
+                    >Tick
+                    <input
+                      type="number"
+                      id="watchTick"
+                      aria-label="Inspect tick"
+                      min="0"
+                  /></label>
+                  <button id="nextTick" aria-label="Next captured tick">
+                    ›
+                  </button>
+                  <input
+                    type="range"
+                    id="scrub"
+                    aria-label="Watch history"
+                    min="0"
+                    max="0"
+                  />
+                  <button id="follow">Latest</button>
+                </div>
+                <div id="watchInfo"></div>
+                <div id="pins" hidden></div>
+                <div id="watched"></div>
+              </div>
             </section>
             <section class="panel stats">
               <div class="panelTop">

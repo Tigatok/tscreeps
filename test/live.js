@@ -19,7 +19,12 @@ async function fixture(t) {
     path.join(dir, 'tsconfig.json'),
     JSON.stringify({
       extends: '../../tsconfig.json',
-      include: ['bot.ts', 'extra.d.ts', '../../src/globals.d.ts'],
+      include: [
+        'bot.ts',
+        'extra.d.ts',
+        '../../src/globals.d.ts',
+        '../../src/debug.d.ts',
+      ],
     }),
   )
   await writeFile(path.join(dir, 'extra.d.ts'), 'interface Memory {n?: number}')
@@ -379,6 +384,9 @@ test(
     assert.equal(frozen.tick, 0)
     assert.equal(frozen.room, world.room)
     assert.deepEqual(frozen.spawn, live.spawn)
+    await command('pin', { expr: 'Memory.n', generation: live.generation }, a)
+    assert.deepEqual((await get(a)).pins, ['Memory.n'])
+    assert.deepEqual((await get(b)).pins, [])
     assert.notEqual(live.enginePid, frozen.enginePid)
     assert.notEqual(live.gamePort, frozen.gamePort)
     assert.notEqual(live.folder, frozen.folder)
@@ -398,6 +406,7 @@ test(
     assert.equal((await send('step', {}, a)).status, 409)
     assert.ok(!existsSync(live.folder))
     assert.equal((await get(b)).tick, 20)
+    assert.equal((await get(b)).watchCount, 0)
     await server.stop()
     assert.ok(!existsSync(frozen.folder))
     server = await serve(options)
@@ -411,5 +420,153 @@ test(
     const saved = await get(restored.worldId)
     assert.equal(saved.room, world.room)
     assert.equal(JSON.parse(saved.memory).n, 1)
+  },
+)
+
+test(
+  'debugger captures exact locals, isolated console results and conditional pauses',
+  { timeout: 120000 },
+  async (t) => {
+    const entry = await fixture(t)
+    const dir = path.dirname(entry)
+    await writeFile(
+      entry,
+      `export function loop(){
+  const n=Game.time+3
+  const before={n}
+  debug.watch({n,before})
+  debug.watch("group",{items:[before]})
+  before.n=-1
+  Memory.n=n
+  debug.pauseIf(Game.time===0 || Game.time===8, "At the checkpoint")
+}`,
+    )
+    const { session, stop } = await serve({
+      entry,
+      dir,
+      project: 'test',
+      port: 0,
+      gamePort: 0,
+      autoOpen: false,
+    })
+    t.after(stop)
+    const s = session.state
+    const origin = 'http://127.0.0.1:' + s.port
+    const headers = {
+      origin,
+      'X-TScreeps': '1',
+      'X-TScreeps-Session': s.id,
+      'X-TScreeps-World': s.worldId,
+    }
+    const post = (action, body = {}, custom = {}) =>
+      fetch(origin + '/control/' + action, {
+        method: 'POST',
+        headers: { ...headers, ...custom },
+        body: JSON.stringify({ generation: s.generation, ...body }),
+      })
+    const send = async (...args) => {
+      const r = await post(...args)
+      assert.equal(r.status, 204, await r.text())
+    }
+    const read = async (tick) => {
+      const r = await fetch(
+        origin + '/watches?generation=' + s.generation + '&tick=' + tick,
+        { headers },
+      )
+      assert.equal(r.status, 200)
+      return r.json()
+    }
+    const waitTick = async (tick) => {
+      for (let i = 0; i < 400; i++) {
+        const current = session.state
+        assert.ok(!current.error, current.error)
+        if (current.tick === tick) return current
+        await wait(25)
+      }
+      assert.fail('Did not reach ' + tick + ', current ' + session.state.tick)
+    }
+    assert.equal(s.tick, 0)
+    assert.equal(s.running, false)
+    assert.equal(s.pausedBy.reason, 'At the checkpoint')
+    assert.match(s.pausedBy.at, /bot\.ts:8:/)
+    assert.equal(JSON.parse(s.memory).n, 3)
+    const initial = await read(0)
+    assert.equal(
+      initial.rows.find((r) => r.name === 'before').value.entries[0][1],
+      3,
+    )
+    assert.equal(
+      initial.rows.find((r) => r.name === 'group').value.entries[0][1]
+        .entries[0][1].entries[0][1],
+      3,
+    )
+    const expr =
+      '({time:Game.time, n:Memory.n, local:typeof n, room:Game.spawns.Spawn1.pos})'
+    for (const custom of [
+      { 'X-TScreeps-World': '' },
+      { 'X-TScreeps-Session': '' },
+      { 'X-TScreeps-World': 'stale' },
+    ])
+      assert.equal(
+        (await post('eval', { expr, step: true }, custom)).status,
+        409,
+      )
+    assert.equal(
+      (
+        await post(
+          'eval',
+          { expr, step: true },
+          { origin: 'https://example.com' },
+        )
+      ).status,
+      403,
+    )
+    assert.equal((await post('eval', { expr })).status, 409)
+    assert.equal((await post('eval', { expr: '', step: true })).status, 400)
+    await send('pin', { expr: 'Memory.n' })
+    assert.equal(session.state.tick, 0)
+    await send('eval', { expr, step: true })
+    const next = await waitTick(1)
+    assert.equal(next.running, false)
+    const result = Object.fromEntries(next.console.at(-1).value.entries)
+    assert.equal(result.time, 1)
+    assert.equal(result.n, 4)
+    assert.equal(result.local, 'undefined')
+    assert.equal(result.room.label, 'RoomPosition')
+    assert.equal(next.console.at(-1).tick, 1)
+    await send('eval', { expr: 'missing.value', step: true })
+    const failed = await waitTick(2)
+    assert.match(failed.console.at(-1).failure, /missing/)
+    assert.equal(failed.error, null)
+    await send('eval', { expr: 'typeof process', step: true })
+    assert.equal((await waitTick(3)).console.at(-1).value, 'undefined')
+    await send('until', { target: 30 })
+    const checkpoint = await waitTick(8)
+    assert.equal(checkpoint.target, null)
+    assert.equal(checkpoint.pausedBy.tick, 8)
+    assert.equal(checkpoint.remaining, 0)
+    const past = await read(1)
+    assert.equal(past.rows.find((r) => r.pin).value, 4)
+    assert.equal(past.rows.find((r) => r.name === 'n').value, 4)
+    assert.equal(session.state.tick, 8)
+    await send('unpin', { expr: 'Memory.n' })
+    await send('run')
+    await send('eval', { expr: 'Game.time' })
+    await waitTick(10)
+    await send('pause')
+    assert.ok(
+      session.state.console.find(
+        (r) => r.expr === 'Game.time' && r.value === r.tick,
+      ),
+    )
+    assert.equal(
+      (await read(10)).rows.some((r) => r.pin),
+      false,
+    )
+    await send('reset', { paused: true })
+    assert.equal((await post('eval', { expr, step: true })).status, 409)
+    assert.deepEqual(session.state.commands, [])
+    assert.equal(session.state.historyStart, 0)
+    assert.equal(session.state.console.length, 0)
   },
 )

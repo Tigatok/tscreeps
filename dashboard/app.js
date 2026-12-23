@@ -1,5 +1,6 @@
 const $ = (id) => document.getElementById(id)
 const icons = {
+  watch: 'M2 12Q12 -3 22 12Q12 27 2 12M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
   bookmark: 'M6 3h12v18l-6-4-6 4z',
   settings: 'M3 7h5m4 0h9M3 17h10m4 0h4M8 4h4v6H8zM13 14h4v6h-4z',
   square: 'M5 5h14v14H5z',
@@ -97,7 +98,9 @@ for (const el of document.querySelectorAll('[data-tab]'))
   el.onclick = () => select(el.dataset.tab)
 let lastFeed = ''
 function feed(force = false) {
-  if (!state) return
+  if (!state?.worldId) return
+  debuggerPanel(force)
+  if (active === 'watches') return
   const log = state[active],
     key = active + JSON.stringify(log)
   if (key === lastFeed && !force) return
@@ -105,6 +108,7 @@ function feed(force = false) {
   const box = $('lines')
   const follow = force || box.scrollTop < 10,
     prev = box.scrollHeight - box.scrollTop
+  const expanded = openPaths(box)
   box.replaceChildren()
   if (active === 'memory') {
     const pre = document.createElement('pre')
@@ -119,6 +123,10 @@ function feed(force = false) {
   } else {
     if (!log.length) box.textContent = 'Waiting for bot output…'
     for (const row of active === 'console' ? [...log].reverse() : log) {
+      if (row.expr) {
+        box.append(consoleResult(row, expanded))
+        continue
+      }
       const div = document.createElement('div')
       div.className = 'line'
       const time = document.createElement('time'),

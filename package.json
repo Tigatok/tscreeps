@@ -1,6 +1,6 @@
 {
   "name": "@tigatok/create-tscreeps",
-  "version": "1.0.0-alpha.3",
+  "version": "1.0.0-alpha.4",
   "description": "A TypeScript bot starter and local dashboard for Screeps World",
   "type": "module",
   "license": "ISC",
@@ -18,6 +18,7 @@
     "starter",
     "cli"
   ],
+  "types": "src/debug.d.ts",
   "bin": {
     "tscreeps": "index.js"
   },
@@ -26,11 +27,13 @@
     "cli/*.js",
     "dashboard/*",
     "runtime/bridge.mjs",
+    "runtime/debug/*.js",
     "runtime/visuals/*.js",
     "runtime/package.json",
     "runtime/npm-shrinkwrap.json",
     "src/main.ts",
     "src/globals.d.ts",
+    "src/debug.d.ts",
     "bot/*.md",
     "tsconfig.json",
     ".nvmrc"

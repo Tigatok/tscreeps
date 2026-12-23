@@ -5,7 +5,8 @@ process.argv.splice(1, 1)
 await import('xxscreeps/loader')
 const { Database, Shard } = await import('xxscreeps/engine/db/index.js')
 const { getServiceChannel } = await import('xxscreeps/engine/service/index.js')
-const { getConsoleChannel } = await import('xxscreeps/engine/runner/model.js')
+const { getConsoleChannel, getAckChannel, runnerUserChannel } =
+  await import('xxscreeps/engine/runner/model.js')
 const { findUserByName } = await import('xxscreeps/engine/db/user/index.js')
 const { saveContent } = await import('xxscreeps/engine/db/user/code.js')
 const { loadUserMemoryString } =
@@ -27,6 +28,25 @@ services.listen(({ type }) => {
     paused = true
     void control.publish({ type: 'pause' })
   }
+})
+// All JavaScript is evaluated by XXScreeps after loop(), in the player
+// isolate. The bridge only sends strings and collects serialized snapshots.
+using replies = await getAckChannel(shard, id).subscribe()
+const runner = runnerUserChannel(shard, id)
+let probes,
+  results = []
+replies.listen(({ id: key, result }) => {
+  if (!key.startsWith('tscreeps:')) return
+  try {
+    if (key === 'tscreeps:debug') probes = JSON.parse(result.value)
+    else {
+      const index = Number(key.slice('tscreeps:'.length))
+      if (!Number.isSafeInteger(index) || index < 0 || index >= 10) return
+      results[index] = result.error
+        ? { failure: String(result.value).slice(0, 1024) }
+        : { value: JSON.parse(result.value) }
+    }
+  } catch {}
 })
 let logs = []
 output.listen((raw) => {
@@ -50,11 +70,27 @@ shard.channel.listen(async (message) => {
     memoryBytes: Buffer.byteLength(memory),
     truncated: preview.length !== memory.length,
     logs,
+    probes,
+    results,
   })
+  probes = undefined
+  results = []
   logs = []
 })
-process.on('message', async ({ type, code, revision }) => {
-  if (type === 'tick') await control.publish({ type: 'pausedTick' })
+process.on('message', async ({ type, code, revision, expressions = [] }) => {
+  if (type === 'tick') {
+    for (const [index, expr] of expressions.entries()) {
+      await runner.publish({
+        type: 'eval',
+        payload: {
+          ack: 'tscreeps:' + index,
+          echo: false,
+          expr: '__tscreepsInspect((\n' + expr.replace(/;\s*$/, '') + '\n))',
+        },
+      })
+    }
+    await control.publish({ type: 'pausedTick' })
+  }
   if (type === 'code') {
     await saveContent(db, id, 'main', new Map([['main.js', code]]))
     send({ type: 'loaded', revision })

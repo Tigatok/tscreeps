@@ -136,6 +136,12 @@ export class Workspace {
     }
   }
 
+  history(id, generation, tick) {
+    const session = this.#sessions.get(id)
+    if (session && session.state.generation === generation)
+      return session.history.read(tick)
+  }
+
   // Serialize changes to the project and world list. Per-world tick controls
   // remain available while another engine starts.
   async control(command, id, body) {
@@ -144,6 +150,8 @@ export class Workspace {
       : this.#sessions.values().next().value
     if (id && !session) return false
     if (!this.prepared || this.#abort.signal.aborted) return false
+    if (['eval', 'pin', 'unpin'].includes(command))
+      return !!id && session.debug(command, body)
     if (!['settings', 'new', 'save', 'close', 'reset'].includes(command))
       return session?.action(command, body.target) ?? false
     const edit = command !== 'reset'

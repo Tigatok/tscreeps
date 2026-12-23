@@ -66,7 +66,36 @@ Open **Room** and click the ring around your spawn to inspect **Spawn1**. The st
 
 Press **Pause**, then **Step** to advance one tick. The starter bot logs a message every ten ticks, so press **+10** and look for a new line in **Console**. Open **Memory** to see the updated `runs` counter.
 
-![The bot console shows a message every ten ticks alongside a chart of the last 60 tick durations.](docs/screenshots/console.jpg)
+### Try an expression in Console
+
+Enter `Game.spawns.Spawn1` and expand the result, or try `Object.keys(Game.creeps)` and `Memory.runs`. **Tab** completes common expressions. **↑** and **↓** recall commands for the selected world. Click a previous expression to edit it.
+
+XXScreeps evaluates JavaScript expressions inside the selected player's sandbox **after** the next `loop()`. While paused, **Evaluate & step** runs one tick. Each result shows its bot tick. A syntax error or missing variable appears in Console. Your bot can keep running.
+
+**Pin** evaluates an expression on each subsequent bot tick and adds it to **Watches**. Expressions can change your game and use the bot's execution budget. Pin observations you trust, since side effects repeat. Click the chip in Watches to remove a pin.
+
+![Console with an expanded spawn object and a paused evaluation prompt](docs/screenshots/eval.jpg)
+
+### Inspect a local variable
+
+A local variable disappears when its function returns. Call `debug.watch` at the line you want to inspect. For example, try these lines inside the starter's `loop()`, after it updates `Memory.runs`.
+
+```ts
+const count = Object.keys(Game.creeps).length
+debug.watch({ count })
+debug.watch('sample', { tick: Game.time, runs: Memory.runs })
+debug.pauseIf(Game.time === 20, 'Reached the checkpoint')
+```
+
+Start a fresh world and choose **Run to tick** with a target above 20. The bot finishes tick 20, then pauses with the reason and source location. **View watches** opens that tick. The snapshot records the value at the call, before any later mutation. Reusing a name in one tick keeps the last capture.
+
+Drag the timeline, enter a tick, or use the arrows to inspect earlier captures. **Latest** follows the live world again. Viewing history leaves the simulation alone. Numeric watches show the previous value, change and recent trend.
+
+![Watch history at tick 20 with local variables and a pinned Memory expression](docs/screenshots/watches.jpg)
+
+Each world retains up to 500 ticks or 4 MiB of watch history in the CLI, outside bot Memory. Large objects are previewed with depth and size limits. Resetting or closing a world clears its history, commands and pins. Saved baselines retain compiled probes. Standalone builds and headless tests supply no-op probes, so keep their arguments free of side effects.
+
+### Live edits
 
 Saving deploys your edit to the local game automatically. TypeScript checks run in the background and report errors in the dashboard and terminal. A type error alone lets the game keep running. A bundling failure or bot exception pauses it. Stack traces point back to the original TypeScript line where a source mapping is available. Fix the error, save and press **Run**.
 
@@ -103,6 +132,12 @@ If you have multiple sessions in this folder, select one with `--port`, for exam
 ### Update a bot
 
 Run `pnpm add -D -E @tigatok/create-tscreeps@alpha` in your bot directory to upgrade the CLI without regenerating your source. This also works for a project that currently uses the local archive. After verifying `pnpm check`, commit the changed package manifest and lockfile. Only remove `tscreeps-cli.tgz` once the manifest no longer references it.
+
+Projects created before alpha.4 can opt into the TypeScript declarations by creating `src/debug.d.ts` with this one line. Leave any existing declarations intact. New projects already include the types.
+
+```ts
+/// <reference types="@tigatok/create-tscreeps" />
+```
 
 Older projects can use `pnpm exec tscreeps status`, `pnpm exec tscreeps restart` and `pnpm exec tscreeps stop` directly if they lack the corresponding scripts. For npm projects use `npm run dev` and pass extra options after `--`.
 

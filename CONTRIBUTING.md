@@ -22,7 +22,7 @@ pnpm test:live
 pnpm test:package
 ```
 
-The live suite uses temporary worlds on free loopback ports. It checks stack traces, TypeScript diagnostics, reloads, settings, independent baselines, target ticks, session controls and cleanup. The Git archive test uses an isolated temporary repository. The terminal interrupt test runs on POSIX. The package test serves the actual tarball through a temporary local npm registry, runs the public pnpm create command and tests the generated bot. Other dependencies come from npm. GitHub Actions runs these checks on Linux, macOS and Windows.
+The live suite uses temporary worlds on free loopback ports. It checks stack traces, TypeScript diagnostics, reloads, settings, independent baselines, target ticks, sandbox evaluations, watch history, conditional pauses, session controls and cleanup. The Git archive test uses an isolated temporary repository. The terminal interrupt test runs on POSIX. The package test serves the actual tarball through a temporary local npm registry, runs the public pnpm create command and tests the generated bot. Other dependencies come from npm. GitHub Actions runs these checks on Linux, macOS and Windows.
 
 ## Publish an alpha
 

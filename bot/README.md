@@ -6,6 +6,10 @@ Pick a starting room and a spawn tile. **Save & start** remembers the position i
 
 Click **Room** on the dashboard. Edit the label in `src/main.ts` and save to deploy it locally. The next tick refreshes the sandbox. The following tick runs your edit. The world and Memory survive edits. TypeScript diagnostics update while the bot runs. Bundling failures and bot exceptions pause the game.
 
+In **Console**, enter `Game.spawns.Spawn1` and expand the result. **Evaluate & step** advances one tick when paused. **Pin** reruns an expression after every bot loop. Expressions can change the world, so pin observations only.
+
+Inside `loop()`, use `debug.watch({ count })` to capture a local variable or `debug.watch('sample', { tick: Game.time })` for a named object. Add `debug.pauseIf(Game.time === 20, 'Checkpoint')` to pause after a specific tick. Open **Watches** to inspect recent snapshots without rewinding the game. Probes are no-ops in standalone builds and headless tests.
+
 **Save as baseline** captures the live build and its source map under `.tscreeps/versions/`. Select a saved version to start an isolated world. Compare it with a new live world at the same position using **Run to tick**. Switch worlds in the sidebar. **Settings** can optionally archive saves in a separate local Git repository.
 
 Use a second terminal in this directory.

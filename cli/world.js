@@ -64,7 +64,9 @@ export class World {
         'xxscreeps/mods/classic',
         'xxscreeps/mods/backend/cookie',
         'xxscreeps/mods/backend/password',
-        ...(port ? ['xxscreeps-mod-client', './visuals/index.js'] : []),
+        ...(port
+          ? ['xxscreeps-mod-client', './visuals/index.js', './debug/index.js']
+          : []),
       ],
     }
     await mkdir(path.join(dir, 'bot'))
@@ -74,6 +76,10 @@ export class World {
         path.join(dir, 'package.json'),
         '{"private":true,"type":"module"}',
       ),
+      port &&
+        cp(path.join(runtime, 'debug'), path.join(dir, 'debug'), {
+          recursive: true,
+        }),
       cp(path.join(runtime, 'visuals'), path.join(dir, 'visuals'), {
         recursive: true,
       }),
@@ -171,8 +177,8 @@ export class World {
     })
   }
 
-  tick() {
-    return this.#exchange({ type: 'tick' })
+  tick(expressions) {
+    return this.#exchange({ type: 'tick', expressions })
   }
   load(code, revision) {
     return this.#exchange({ type: 'code', code, revision })

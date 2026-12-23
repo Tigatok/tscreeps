@@ -1,5 +1,6 @@
 import * as esbuild from 'esbuild'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { SourceMap } from 'node:module'
 import { statSync } from 'node:fs'
 
@@ -65,6 +66,7 @@ export async function build(entry, write = false) {
   const result = await esbuild.build({
     ...options(entry),
     write,
+    inject: [fileURLToPath(new URL('./no-debug.js', import.meta.url))],
     sourcemap: write ? false : 'external',
     sourcesContent: false,
   })

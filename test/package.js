@@ -91,6 +91,13 @@ test(
     )
     await run(bot, 'check')
     assert.ok(existsSync(path.join(bot, 'dist/main.js')))
+    // An earlier project can opt in by referencing the installed types
+    // without replacing its globals or regenerating the starter.
+    await writeFile(
+      path.join(bot, 'src/debug.d.ts'),
+      '/// <reference types="@tigatok/create-tscreeps" />\n',
+    )
+    await run(bot, 'check')
     const result = JSON.parse(
       await run(bot, '--silent', 'test:game', '--ticks', '3', '--json'),
     )

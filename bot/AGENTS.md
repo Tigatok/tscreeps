@@ -5,3 +5,4 @@
 - Use pnpm --silent run status --json to find active dashboards. Avoid stopping or restarting a user's world without permission.
 - Each test creates a fresh local world at the saved tscreeps.json position when present. Baselines in .tscreeps/versions are user data. Preserve them. Keep any interactive session running. Resetting it discards progress.
 - Avoid reading credentials or deploying to external servers. Keep game decisions in the player's code.
+- For local inspection use debug.watch({ variable }) and debug.pauseIf(condition, reason). They capture in the dashboard only. Keep arguments side-effect-free. Console expressions run inside the selected bot after its next loop and can mutate the world.
